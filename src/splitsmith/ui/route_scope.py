@@ -114,6 +114,7 @@ HOSTED_CONFINED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/api/me/projects/import"): (
         "hosted ignores dest_root and imports under <PROJECTS_DIR>/users/<uid>/projects, bounded by `within`"
     ),
+    ("POST", "/api/match/import/results-pdf"): "PDF bytes parsed into a results model, capped, never stored",
     ("POST", "/api/match/create-manual"): "hosted ignores project_folder (_resolve_create_target)",
     ("POST", "/api/match/create-from-scoreboard"): "hosted ignores project_folder (_resolve_create_target)",
     ("POST", "/api/me/recent-projects/bind"): (

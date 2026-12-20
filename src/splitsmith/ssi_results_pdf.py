@@ -173,11 +173,28 @@ def parse_results_text(text: str) -> ResultsReport:
     )
 
 
+def parse_results_pdf(data: bytes) -> ResultsReport:
+    """Read the report from the PDF's bytes. A file that is not a PDF, has
+    no text layer or cannot be opened is :class:`NotAResultsReport` too."""
+    # Imported here: only the import route needs the PDF reader.
+    import io
+
+    from pypdf import PdfReader
+
+    try:
+        reader = PdfReader(io.BytesIO(data))
+        text = "\n".join(page.extract_text() or "" for page in reader.pages)
+    except Exception as exc:  # noqa: BLE001 -- pypdf raises many types on a bad file
+        raise NotAResultsReport(f"unreadable PDF: {exc}") from exc
+    return parse_results_text(text)
+
+
 __all__ = [
     "NotAResultsReport",
     "ReportCompetitor",
     "ReportStage",
     "ReportStageResult",
     "ResultsReport",
+    "parse_results_pdf",
     "parse_results_text",
 ]

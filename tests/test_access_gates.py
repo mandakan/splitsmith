@@ -28,6 +28,7 @@ GATED = [
     # (method, path, json/body kwargs, feature)
     ("post", "/api/match/create-manual", {"json": {"name": "x"}}, "create_match"),
     ("post", "/api/match/create-from-scoreboard", {"json": {}}, "create_match"),
+    ("post", "/api/match/import/results-pdf", {"files": {"file": ("r.pdf", b"x")}}, "create_match"),
     ("post", "/api/me/projects/import", {"data": {"dest_root": "x"}}, "create_match"),
     ("post", "/api/me/raw/upload", {"files": {"file": ("a.mp4", b"x")}}, "raw_upload"),
     ("post", "/api/me/raw/upload/multipart/create", {"json": {}}, "raw_upload"),

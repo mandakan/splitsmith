@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from .. import automation as automation_settings
-from .. import camera_select, match_model, user_config
+from .. import camera_select, match_model, ssi_results_pdf, user_config
 from .. import coach as coach_module
 from ..access import Feature
 from ..audit_revision import audit_revision
@@ -869,6 +869,32 @@ def list_match_templates(request: Request) -> JSONResponse:
         for e in entries
     ]
     return JSONResponse({"templates": payload})
+
+
+#: A results report is tens of kilobytes; this refuses anything that is not one.
+RESULTS_PDF_MAX_BYTES = 5 * 1024 * 1024
+
+
+@router.post(
+    "/api/match/import/results-pdf",
+    response_model=ssi_results_pdf.ResultsReport,
+    dependencies=[Depends(require_feature(Feature.create_match))],
+)
+async def import_results_pdf(file: UploadFile = File(...)) -> ssi_results_pdf.ResultsReport:
+    """Read a Shoot'n Score It "Results per stage and division" PDF for the
+    create page: match, stages and every competitor's results. Nothing is
+    stored; the page sends what the user picks to ``create-manual``."""
+    data = await file.read(RESULTS_PDF_MAX_BYTES + 1)
+    if len(data) > RESULTS_PDF_MAX_BYTES:
+        raise HTTPException(status_code=413, detail="That file is too large to be a results report.")
+    try:
+        return ssi_results_pdf.parse_results_pdf(data)
+    except ssi_results_pdf.NotAResultsReport as exc:
+        logger.info("results PDF refused: %s", exc)
+        raise HTTPException(
+            status_code=400,
+            detail="This is not a Results per stage and division PDF from Shoot'n Score It.",
+        ) from None
 
 
 @router.post("/api/match/create-manual", dependencies=[Depends(require_feature(Feature.create_match))])
