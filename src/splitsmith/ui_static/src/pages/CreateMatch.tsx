@@ -27,7 +27,7 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
-  FolderOpen,
+  FileUp,
   Plus,
   Search,
   X,
@@ -35,7 +35,9 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { FolderPicker } from "@/components/FolderPicker";
+import { ImportedShooterList } from "@/components/match/ImportedShooterList";
+import { ProjectFolderField, type ProjectFolderValue } from "@/components/match/ProjectFolderField";
+import { useConfirm } from "@/components/useConfirm";
 import { CompetitorRow } from "@/components/scoreboard/CompetitorRow";
 import { ResultRow } from "@/components/scoreboard/ResultRow";
 import { Brand, Kicker } from "@/components/ui";
@@ -46,12 +48,13 @@ import {
   api,
   type CreateMatchCompetitorPick,
   type CreateMatchStageDraft,
+  type ResultsReport,
   type ScoreboardMatchCompetitor,
   type ScoreboardMatchData,
   type ScoreboardMatchRef,
 } from "@/lib/api";
+import { orderCompetitors, ownNumbers, stagesFromReport, toShooters } from "@/lib/resultsImport";
 import { useDeploymentMode } from "@/lib/features";
-import { slugify } from "@/lib/slugify";
 import { cn } from "@/lib/utils";
 
 type Variant = "scoreboard" | "manual";
@@ -61,16 +64,6 @@ type Variant = "scoreboard" | "manual";
 // interface drifted -- ``match_id``/``match_date``/``club`` -- which
 // made every row look "selected" because every field was undefined).
 type ScoreboardSearchResult = ScoreboardMatchRef;
-
-const DEFAULT_PARENT_DIR = "~/Splitsmith";
-
-/** Resolve a parent dir + project name into the absolute project_folder
- *  string the backend accepts. Trailing/leading slashes on the parent
- *  are normalised. */
-function projectFolderPath(parentDir: string, slug: string): string {
-  const trimmed = parentDir.replace(/\/+$/, "");
-  return `${trimmed || "."}/${slug}`;
-}
 
 const DIVISIONS = [
   "Production Optics",
@@ -242,8 +235,6 @@ function ScoreboardVariant({
   // operator running the app may be coaching and not a shooter at all
   // (see issue #350).
   const [checked, setChecked] = useState<Set<number>>(new Set());
-  const [parentDir, setParentDir] = useState<string>(DEFAULT_PARENT_DIR);
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   // In hosted mode the server picks the project folder
   // (``users/<user_id>/projects/<slug>/``); the picker UI is suppressed
@@ -259,17 +250,9 @@ function ScoreboardVariant({
   // roster load: all open when the roster is small (<=40), all collapsed
   // otherwise so the operator scans group headers first.
   const [openDivisions, setOpenDivisions] = useState<Record<string, boolean>>({});
-  // Project folder slug. Defaults to slugify(matchName) when a match is
-  // picked; editable via the inline input below the parent-dir picker.
-  // Validated on blur (kebab-case, deduped against on-disk match dirs).
-  const [slug, setSlug] = useState("");
-  const [slugDirty, setSlugDirty] = useState(false);
-  const [slugError, setSlugError] = useState<string | null>(null);
-  // Leaf names of existing match dirs, harvested from /api/me/recent-projects
-  // -- used so the slug validation can flag "name already taken" before
-  // the operator hits Create. Best-effort: if recents is empty or the
-  // fetch fails, we still let them submit and let the backend complain.
-  const [existingLeaves, setExistingLeaves] = useState<Set<string>>(new Set());
+  const [folder, setFolder] = useState<ProjectFolderValue>({ projectFolder: null, valid: hostedMode });
+  // Hosted has no folder block; the mode can arrive after the first render.
+  const folderOk = hostedMode || folder.valid;
   const step2Ref = useRef<HTMLDivElement | null>(null);
 
   // Scroll step 2 into view when the user picks a match (the detail
@@ -313,50 +296,6 @@ function ScoreboardVariant({
       cancelled = true;
     };
   }, [selected?.id, selected?.content_type, onError]);
-
-  // Default the slug from the picked match name. Once the operator
-  // edits it (``slugDirty``) we stop auto-overwriting on subsequent
-  // match picks -- they're presumably keeping their custom name.
-  useEffect(() => {
-    if (!selected) {
-      setSlug("");
-      setSlugDirty(false);
-      setSlugError(null);
-      return;
-    }
-    if (!slugDirty) {
-      setSlug(slugify(selected.name));
-      setSlugError(null);
-    }
-  }, [selected?.id, selected?.content_type, slugDirty]);
-
-  // Harvest the leaf name of every known match dir from recents so we
-  // can flag duplicates inline. Fire once on mount; if the user creates
-  // a match and bounces back to this page, the next mount picks up the
-  // new entry. Quiet on failure -- this is a hint, not a gate.
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .getRecentProjectsDetail()
-      .then((projects) => {
-        if (cancelled) return;
-        const leaves = new Set<string>();
-        for (const p of projects) {
-          const leaf = p.path.split("/").filter(Boolean).pop();
-          if (leaf) leaves.add(leaf);
-        }
-        setExistingLeaves(leaves);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const projectFolder = useMemo(
-    () => (slug ? projectFolderPath(parentDir, slug) : ""),
-    [parentDir, slug],
-  );
 
   // Re-default accordion open state when a new roster arrives. Auto-
   // collapse for rosters > 40 so the operator scans group headers first;
@@ -462,26 +401,11 @@ function ScoreboardVariant({
     return Array.from(groups.entries());
   }, [filteredCompetitors]);
 
-  // Slug validation. Kebab-cased pattern + dedup against on-disk match
-  // dirs. Returns ``null`` when the value is acceptable, otherwise a
-  // short message for the inline error string.
-  function validateSlug(s: string): string | null {
-    const trimmed = s.trim();
-    if (!trimmed) return "Folder name can't be empty";
-    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(trimmed)) {
-      return "Use kebab-case: lowercase letters, digits, hyphens";
-    }
-    if (existingLeaves.has(trimmed)) return "A match folder by that name already exists";
-    return null;
-  }
-
   const canCreate =
     !!selected &&
     !!matchData &&
     checked.size > 0 &&
-    (hostedMode || parentDir.trim().length > 0) &&
-    slug.trim().length > 0 &&
-    slugError == null &&
+    folderOk &&
     !creating;
 
   async function create() {
@@ -506,7 +430,7 @@ function ScoreboardVariant({
       const health = await api.createMatchFromScoreboard({
         // Hosted mode: server picks the path; the SPA doesn't have a
         // useful host filesystem to point at. See #425.
-        project_folder: hostedMode ? null : projectFolder,
+        project_folder: hostedMode ? null : folder.projectFolder,
         name: selected.name,
         match_id: selected.id,
         content_type: selected.content_type,
@@ -783,90 +707,15 @@ function ScoreboardVariant({
             </div>
           </Section>
 
-          <Section eyebrow="03 Project folder" title="Where to save this match">
-            <p className="-mt-1 mb-4 max-w-2xl text-[0.8125rem] text-muted">
-              {hostedMode
-                ? "The hosted server picks the storage location for you. The match name still drives the folder slug below; edit it if you'd like a different one."
-                : "The match folder will be created as a new directory inside the parent you pick. The leaf defaults to the match name in kebab-case; edit it if you'd like a different folder name."}
-            </p>
-
-            <div className="flex flex-col gap-3 rounded-lg border border-rule bg-surface-3 px-4 py-3.5">
-              {!hostedMode && (
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-subtle">
-                      Parent folder
-                    </div>
-                    <div className="mt-0.5 truncate font-mono text-[0.8125rem] tabular-nums text-ink-2">
-                      {parentDir}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setPickerOpen(true)}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-rule-strong bg-surface-2 px-3 py-1.5 font-display text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-ink-2 hover:border-led-deep hover:bg-led-tint hover:text-led"
-                  >
-                    <FolderOpen className="size-3.5" />
-                    Change...
-                  </button>
-                </div>
-              )}
-              <div className={cn(hostedMode ? "" : "border-t border-rule pt-3")}>
-                <label className="block font-mono text-[0.625rem] uppercase tracking-[0.1em] text-subtle">
-                  Folder name
-                </label>
-                <input
-                  type="text"
-                  value={slug}
-                  onChange={(e) => {
-                    setSlug(e.target.value);
-                    setSlugDirty(true);
-                    // Don't surface the error while the operator is
-                    // still typing -- only on blur. Clear any stale
-                    // message so they don't see "duplicate" linger
-                    // after they edit it away.
-                    if (slugError) setSlugError(null);
-                  }}
-                  onBlur={() => {
-                    // Normalise to kebab-case on blur so a user who types
-                    // "Bromma Classifier 2026" gets snapped to the canonical
-                    // form (matches what the backend would have used) and
-                    // can then accept or override.
-                    const normalised = slugify(slug);
-                    if (normalised !== slug) setSlug(normalised);
-                    setSlugError(validateSlug(normalised));
-                  }}
-                  spellCheck={false}
-                  aria-invalid={slugError != null}
-                  aria-describedby={slugError ? "slug-error" : undefined}
-                  className={cn(
-                    "mt-1 w-full rounded-md border bg-surface-2 px-3 py-2 font-mono text-[0.8125rem] tabular-nums text-ink outline-none transition-colors",
-                    slugError
-                      ? "border-led shadow-[0_0_0_3px_var(--color-led-tint)]"
-                      : "border-rule focus:border-led focus:shadow-[0_0_0_3px_var(--color-led-tint)]",
-                  )}
-                />
-                {slugError && (
-                  <p
-                    id="slug-error"
-                    className="mt-1.5 font-mono text-[0.6875rem] text-led-text"
-                  >
-                    {slugError}
-                  </p>
-                )}
-              </div>
-              {!hostedMode && (
-                <div className="border-t border-rule pt-3">
-                  <div className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-subtle">
-                    Will create
-                  </div>
-                  <div className="mt-0.5 truncate font-mono text-[0.8125rem] tabular-nums text-ink">
-                    {projectFolder}/
-                  </div>
-                </div>
-              )}
-            </div>
-          </Section>
+          {!hostedMode && (
+            <Section eyebrow="03 Project folder" title="Where to save this match">
+              <p className="-mt-1 mb-4 max-w-2xl text-[0.8125rem] text-muted">
+                The match folder is created inside the parent folder. Its name follows the match name; edit it
+                if you want another.
+              </p>
+              <ProjectFolderField hostedMode={hostedMode} matchName={selected.name} onChange={setFolder} />
+            </Section>
+          )}
 
           <Section eyebrow="Preview">
             <div className="flex flex-wrap items-center gap-3.5 rounded-[10px] border border-done bg-gradient-to-r from-done/10 to-done/[0.02] px-4 py-3 font-mono text-xs uppercase tracking-[0.06em] text-ink-2">
@@ -907,22 +756,6 @@ function ScoreboardVariant({
         </div>
       )}
 
-      {pickerOpen && !hostedMode && (
-        <FolderPicker
-          unbound
-          contentMode="directories"
-          title="Pick a parent folder"
-          subtitle="The project folder will be created inside the directory you choose."
-          initialPath={parentDir.startsWith("~") ? null : parentDir}
-          allowEmptyFolder
-          folderLabel="Use this folder"
-          onCommitFolder={(picked) => {
-            setParentDir(picked);
-            return Promise.resolve();
-          }}
-          onClose={() => setPickerOpen(false)}
-        />
-      )}
     </div>
   );
 }
@@ -1023,113 +856,152 @@ function DivisionAccordion({
 /* Manual variant                                                             */
 /* -------------------------------------------------------------------------- */
 
+interface TypedShooter {
+  name: string;
+  division: string;
+}
+
+const FIRST_STAGE: CreateMatchStageDraft = { stage_number: 1, stage_name: "Stage 1", expected_rounds: 12 };
+
 function ManualVariant({
   onError,
 }: {
   onError: (e: string | null) => void;
 }) {
   const navigate = useNavigate();
+  const confirm = useConfirm();
   const { mode: deploymentMode } = useDeploymentMode();
   const hostedMode = deploymentMode === "hosted";
   const today = new Date().toISOString().slice(0, 10);
   const [name, setName] = useState("");
   const [matchDate, setMatchDate] = useState(today);
-  const [club, setClub] = useState("");
-  const [matchType, setMatchType] = useState("Club match");
-  const [defaultDivision, setDefaultDivision] = useState(DIVISIONS[0]);
-  const [folder, setFolder] = useState("");
-  const [stages, setStages] = useState<CreateMatchStageDraft[]>([
-    {
-      stage_number: 1,
-      stage_name: "Stage 1",
-      expected_rounds: 12,
-      target_type: "Pistol IPSC",
-    },
-  ]);
-  const [shooterName, setShooterName] = useState("");
-  const [shooterDivision, setShooterDivision] = useState(DIVISIONS[0]);
+  const [folder, setFolder] = useState<ProjectFolderValue>({ projectFolder: null, valid: hostedMode });
+  const [stages, setStages] = useState<CreateMatchStageDraft[]>([FIRST_STAGE]);
+  // An imported results report: its competitors are picked by number.
+  const [report, setReport] = useState<ResultsReport | null>(null);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [typed, setTyped] = useState<TypedShooter[]>([{ name: "", division: DIVISIONS[0] }]);
+  const [ownName, setOwnName] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
   const [creating, setCreating] = useState(false);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  // Hosted has no folder block; the mode can arrive after the first render.
+  const folderOk = hostedMode || folder.valid;
+  // Whether the user has ticked or unticked anyone since the import.
+  const pickedByHand = useRef(false);
 
-  // Auto-suggest a folder path from the match name once typed.
-  // Hosted mode skips the suggestion -- the server picks the path and
-  // the input isn't rendered.
+  // The saved scoreboard name, so the user's own row leads the imported
+  // list ticked. Best effort: without it nobody is preselected.
   useEffect(() => {
-    if (hostedMode) return;
-    if (!folder && name.trim()) {
-      const slug = name
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "");
-      if (slug) setFolder(`~/Splitsmith/${slug}/`);
-    }
-  }, [name, folder, hostedMode]);
+    let cancelled = false;
+    api
+      .getScoreboardIdentity()
+      .then((identity) => {
+        if (!cancelled) setOwnName(identity?.display_name ?? null);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const totalExpected = useMemo(
-    () =>
-      stages.reduce((sum, s) => sum + (Number(s.expected_rounds) || 0), 0),
+    () => stages.reduce((sum, s) => sum + (Number(s.expected_rounds) || 0), 0),
     [stages],
   );
+  const listed = useMemo(() => (report ? orderCompetitors(report, ownName) : []), [report, ownName]);
+  const typedNamed = typed.filter((t) => t.name.trim());
+  const shooterCount = picked.size + typedNamed.length;
 
   function updateStage(index: number, patch: Partial<CreateMatchStageDraft>) {
-    setStages((prev) =>
-      prev.map((s, i) => (i === index ? { ...s, ...patch } : s)),
-    );
+    setStages((prev) => prev.map((s, i) => (i === index ? { ...s, ...patch } : s)));
   }
 
   function addStage() {
-    setStages((prev) => [
-      ...prev,
-      {
-        stage_number: (prev[prev.length - 1]?.stage_number ?? 0) + 1,
-        stage_name: `Stage ${prev.length + 1}`,
-        expected_rounds: 12,
-        target_type: "Pistol IPSC",
-      },
-    ]);
+    setStages((prev) => {
+      const next = Math.max(0, ...prev.map((s) => s.stage_number)) + 1;
+      return [...prev, { stage_number: next, stage_name: `Stage ${next}`, expected_rounds: 12 }];
+    });
   }
 
   function removeStage(index: number) {
-    setStages((prev) =>
-      prev
-        .filter((_, i) => i !== index)
-        .map((s, i) => ({ ...s, stage_number: i + 1 })),
-    );
+    setStages((prev) => {
+      const rest = prev.filter((_, i) => i !== index);
+      // Imported results name stages by number, so those numbers stay.
+      return report ? rest : rest.map((s, i) => ({ ...s, stage_number: i + 1 }));
+    });
+  }
+
+  async function importPdf(file: File) {
+    const filled =
+      report !== null || stages.length > 1 || stages[0]?.stage_name !== FIRST_STAGE.stage_name || name.trim() !== "";
+    if (filled) {
+      const answer = await confirm({
+        title: "Replace what you filled in?",
+        body: "The match name, date and stages are replaced by the ones in the PDF. Shooters you typed stay.",
+        confirmLabel: "Replace",
+        destructive: false,
+      });
+      if (!answer.confirmed) return;
+    }
+    setImporting(true);
+    onError(null);
+    try {
+      const next = await api.importResultsPdf(file);
+      setReport(next);
+      setName(next.match_name);
+      if (next.match_date) setMatchDate(next.match_date);
+      setStages(stagesFromReport(next));
+      pickedByHand.current = false;
+      setTyped((prev) => prev.filter((t) => t.name.trim()));
+    } catch (e) {
+      onError(apiErrorText(e, "Could not read that file."));
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  // The saved name can arrive after the import: tick the user's rows then,
+  // unless they have already chosen for themselves.
+  useEffect(() => {
+    if (report && !pickedByHand.current) setPicked(new Set(ownNumbers(report, ownName)));
+  }, [report, ownName]);
+
+  function togglePicked(number: number) {
+    pickedByHand.current = true;
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(number)) next.delete(number);
+      else next.add(number);
+      return next;
+    });
   }
 
   async function submit() {
-    if (!name.trim() || !shooterName.trim()) {
-      onError("Match name and shooter name are required.");
-      return;
-    }
-    if (!hostedMode && !folder.trim()) {
-      onError("Project folder is required in local mode.");
-      return;
-    }
-    if (stages.length === 0) {
-      onError("At least one stage is required.");
-      return;
-    }
+    if (!name.trim() || shooterCount === 0 || stages.length === 0 || !folderOk) return;
     setCreating(true);
     onError(null);
     try {
       const health = await api.createMatchManual({
         name: name.trim(),
         // Hosted mode: server picks the path; see #425.
-        project_folder: hostedMode ? null : folder.trim(),
+        project_folder: hostedMode ? null : folder.projectFolder,
         match_date: matchDate || null,
-        club: club.trim() || null,
-        match_type: matchType,
-        default_division: defaultDivision,
-        stages: stages.map((s, i) => ({
-          stage_number: i + 1,
-          stage_name: s.stage_name.trim() || `Stage ${i + 1}`,
+        stages: stages.map((s) => ({
+          stage_number: s.stage_number,
+          stage_name: s.stage_name.trim() || `Stage ${s.stage_number}`,
           expected_rounds: s.expected_rounds ?? null,
-          target_type: s.target_type ?? null,
         })),
-        primary_shooter: {
-          name: shooterName.trim(),
-          division: shooterDivision,
-        },
+        shooters: [
+          ...(report
+            ? toShooters(
+                report,
+                picked,
+                stages.map((s) => s.stage_number),
+              )
+            : []),
+          ...typedNamed.map((t) => ({ name: t.name.trim(), division: t.division })),
+        ],
       });
       navigate(health.match_id ? `/match/${health.match_id}/` : "/pick", {
         replace: true,
@@ -1140,91 +1012,74 @@ function ManualVariant({
     }
   }
 
+  const stageGrid = { gridTemplateColumns: "48px 1fr 130px 36px" };
   return (
     <div className="overflow-hidden rounded-2xl border border-rule-strong bg-gradient-to-b from-surface to-surface-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.03),0_24px_48px_-24px_rgba(0,0,0,0.7)]">
       <Section eyebrow="01 Match details" title="Match details">
-        <div className="mt-2 grid gap-x-5 gap-y-4 sm:grid-cols-2">
+        <div className="-mt-1 mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-rule bg-surface-3 px-4 py-3">
+          <Button type="button" onClick={() => fileRef.current?.click()} disabled={importing}>
+            <FileUp />
+            {importing ? "Reading..." : "Import results PDF"}
+          </Button>
+          <p className="min-w-0 flex-1 text-[0.8125rem] text-muted">
+            {report
+              ? `Read ${report.stages.length} stages and ${report.competitors.length} shooters from the PDF. Check them below.`
+              : "The Results per stage and division PDF from Shoot'n Score It fills in the match, its stages and its shooters. Or fill in by hand."}
+          </p>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/pdf,.pdf"
+            aria-label="Results PDF"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              // Cleared so picking the same file again fires a change.
+              e.target.value = "";
+              if (file) void importPdf(file);
+            }}
+          />
+        </div>
+        <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
           <FormField label="Match name" required>
-            <TextInput
-              value={name}
-              onChange={setName}
-              placeholder="Bromma club practice - draw drills"
-            />
+            <TextInput value={name} onChange={setName} placeholder="Bromma club practice - draw drills" />
           </FormField>
           <FormField label="Date" required>
             <TextInput value={matchDate} onChange={setMatchDate} type="date" mono />
           </FormField>
-          <FormField label="Club">
-            <TextInput value={club} onChange={setClub} placeholder="Bromma PK" />
-          </FormField>
-          <FormField label="Type">
-            <Select
-              value={matchType}
-              onChange={setMatchType}
-              options={[
-                "Club match",
-                "Practice",
-                "Level I",
-                "Level II",
-                "Level III",
-                "Other",
-              ]}
-            />
-          </FormField>
-          <FormField label="Default division">
-            <Select
-              value={defaultDivision}
-              onChange={setDefaultDivision}
-              options={DIVISIONS}
-            />
-          </FormField>
-          {!hostedMode && (
-            <FormField label="Project folder">
-              <TextInput
-                value={folder}
-                onChange={setFolder}
-                placeholder="~/Splitsmith/<slug>/"
-                mono
-              />
-            </FormField>
-          )}
         </div>
       </Section>
 
       <Section eyebrow="02 Stages" title="Stages">
         <p className="-mt-1 mb-4 text-[0.8125rem] text-muted">
-          Add a row per stage. Expected shots feed the stage-aware
-          detector; the name is what shows up everywhere downstream.
+          {report
+            ? "Expected shots are worked out from each stage's maximum points. Correct any that are off."
+            : "Add a row per stage. Expected shots feed the stage-aware detector; the name is what shows up everywhere downstream."}
         </p>
 
         <div className="overflow-hidden rounded-xl border border-rule bg-bg-glow">
           <div
             className="grid items-center gap-3.5 border-b border-rule bg-surface-2 px-4 py-2.5 font-mono text-[0.5625rem] font-bold uppercase tracking-[0.18em] text-subtle"
-            style={{
-              gridTemplateColumns: "48px 1fr 130px 180px 36px",
-            }}
+            style={stageGrid}
           >
             <span>#</span>
             <span>Name</span>
             <span className="text-right">Expected shots</span>
-            <span>Target type</span>
             <span />
           </div>
           {stages.map((s, i) => (
             <div
-              key={i}
+              key={s.stage_number}
               className="grid items-center gap-3.5 border-b border-rule px-4 py-2.5 last:border-b-0"
-              style={{
-                gridTemplateColumns: "48px 1fr 130px 180px 36px",
-              }}
+              style={stageGrid}
             >
               <span className="inline-flex h-8 w-9 items-center justify-center rounded-md border border-rule-strong bg-surface-3 font-mono text-xs font-bold tabular-nums text-ink">
-                {String(i + 1).padStart(2, "0")}
+                {String(s.stage_number).padStart(2, "0")}
               </span>
               <TextInput
                 value={s.stage_name}
                 onChange={(v) => updateStage(i, { stage_name: v })}
-                placeholder={`Stage ${i + 1}`}
+                placeholder={`Stage ${s.stage_number}`}
                 compact
               />
               <TextInput
@@ -1240,12 +1095,6 @@ function ManualVariant({
                 type="number"
                 alignRight
               />
-              <Select
-                value={s.target_type ?? "Pistol IPSC"}
-                onChange={(v) => updateStage(i, { target_type: v })}
-                options={["Pistol IPSC", "Steel plate", "Mixed", "Classifier"]}
-                compact
-              />
               <button
                 type="button"
                 onClick={() => removeStage(i)}
@@ -1258,10 +1107,8 @@ function ManualVariant({
           ))}
           <div className="flex items-center justify-between bg-surface-2 px-4 py-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-muted">
             <span>
-              <b className="font-bold text-ink">{stages.length} stages</b>{" "}
-              &middot;{" "}
-              <b className="font-bold text-ink">{totalExpected}</b> expected
-              shots total
+              <b className="font-bold text-ink">{stages.length} stages</b> &middot;{" "}
+              <b className="font-bold text-ink">{totalExpected}</b> expected shots total
             </span>
             <button
               type="button"
@@ -1273,34 +1120,61 @@ function ManualVariant({
             </button>
           </div>
         </div>
-        <p className="mt-3 font-mono text-[0.6875rem] uppercase tracking-[0.06em] text-subtle">
-          Stage times can be entered per stage during audit. If you already
-          have official times, paste them in bulk after creating the match.
-        </p>
       </Section>
 
-      <Section eyebrow="03 First shooter" title="Add a shooter">
+      <Section eyebrow="03 Shooters" title={report ? "Pick the shooters" : "Add a shooter"}>
         <p className="-mt-1 mb-4 text-[0.8125rem] text-muted">
-          Manual matches need at least one shooter to start. More can be
-          added from the shooters page later.
+          {report
+            ? "Tick everyone you have footage of. Their stage times and scores come along. More can be added later."
+            : "A match needs at least one shooter to start. More can be added from the shooters page later."}
         </p>
-        <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
-          <FormField label="Shooter name" required>
-            <TextInput
-              value={shooterName}
-              onChange={setShooterName}
-              placeholder="Full name"
-            />
-          </FormField>
-          <FormField label="Division">
-            <Select
-              value={shooterDivision}
-              onChange={setShooterDivision}
-              options={DIVISIONS}
-            />
-          </FormField>
+        {report && <ImportedShooterList competitors={listed} picked={picked} onToggle={togglePicked} />}
+        <div className={cn("flex flex-col gap-3", report && typed.length > 0 && "mt-4")}>
+          {typed.map((t, i) => (
+            <div key={i} className="grid items-end gap-x-5 gap-y-3 sm:grid-cols-[1fr_1fr_36px]">
+              <FormField label="Shooter name" required={!report && i === 0}>
+                <TextInput
+                  value={t.name}
+                  onChange={(v) => setTyped((prev) => prev.map((x, j) => (j === i ? { ...x, name: v } : x)))}
+                  placeholder="Full name"
+                />
+              </FormField>
+              <FormField label="Division">
+                <Select
+                  value={t.division}
+                  onChange={(v) => setTyped((prev) => prev.map((x, j) => (j === i ? { ...x, division: v } : x)))}
+                  options={DIVISIONS}
+                />
+              </FormField>
+              {(report || typed.length > 1) && (
+                <button
+                  type="button"
+                  onClick={() => setTyped((prev) => prev.filter((_, j) => j !== i))}
+                  aria-label="Remove shooter"
+                  className="mb-1.5 inline-flex size-7 items-center justify-center rounded-md text-subtle transition-colors hover:bg-led/10 hover:text-led"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </div>
+          ))}
         </div>
+        <Button
+          type="button"
+          size="sm"
+          className="mt-4"
+          onClick={() => setTyped((prev) => [...prev, { name: "", division: DIVISIONS[0] }])}
+        >
+          <Plus />
+          {report ? "Add a shooter by hand" : "Add shooter"}
+        </Button>
       </Section>
+
+      {!hostedMode && (
+        <Section eyebrow="04 Project folder" title="Where to save this match">
+          <ProjectFolderField hostedMode={hostedMode} matchName={name} onChange={setFolder} />
+        </Section>
+      )}
 
       <FooterActions
         onCancel={() => navigate("/pick", { replace: true })}
@@ -1309,13 +1183,7 @@ function ManualVariant({
             type="button"
             variant="primary"
             onClick={() => void submit()}
-            disabled={
-              creating ||
-              !name.trim() ||
-              (!hostedMode && !folder.trim()) ||
-              !shooterName.trim() ||
-              stages.length === 0
-            }
+            disabled={creating || !name.trim() || !folderOk || shooterCount === 0 || stages.length === 0}
           >
             <span>{creating ? "Creating..." : "Create match"}</span>
             <ArrowRight className="size-3.5" />

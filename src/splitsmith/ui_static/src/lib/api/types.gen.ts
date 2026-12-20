@@ -1949,6 +1949,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/match/import/results-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Results Pdf
+         * @description Read a Shoot'n Score It "Results per stage and division" PDF for the
+         *     create page: match, stages and every competitor's results. Nothing is
+         *     stored; the page sends what the user picks to ``create-manual``.
+         */
+        post: operations["import_results_pdf_api_match_import_results_pdf_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/match/merge/execute": {
         parameters: {
             query?: never;
@@ -3481,6 +3503,26 @@ export interface paths {
          * @description The machine-level switch in the hosted-sync settings dialog.
          */
         put: operations["put_global_auto_sync_api_settings_auto_sync_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/create-match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Create Match Settings
+         * @description The parent folder the create page starts from (local only).
+         */
+        get: operations["get_create_match_settings_api_settings_create_match_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -7526,6 +7568,11 @@ export interface components {
              */
             overwrite: boolean;
         };
+        /** Body_import_results_pdf_api_match_import_results_pdf_post */
+        Body_import_results_pdf_api_match_import_results_pdf_post: {
+            /** File */
+            file: string;
+        };
         /** Body_upload_brand_logo_api_looks__name__brand_logo_post */
         Body_upload_brand_logo_api_looks__name__brand_logo_post: {
             /** File */
@@ -8273,31 +8320,26 @@ export interface components {
          * CreateMatchManualRequest
          * @description Body for POST /api/match/create-manual (#322).
          *
-         *     Scaffolds a Match folder with the supplied stages + the primary shooter
-         *     registered. The first shooter's directory is bound on success so the
-         *     rest of the server (which still speaks legacy ``MatchProject``) keeps
-         *     working unchanged.
+         *     Scaffolds a Match folder with the supplied stages and shooters. At
+         *     least one shooter is required: ``shooters``, or ``primary_shooter``
+         *     as the one-shooter shorthand.
          */
         CreateMatchManualRequest: {
-            /** Club */
-            club?: string | null;
-            /** Default Division */
-            default_division?: string | null;
             /** Match Date */
             match_date?: string | null;
-            /** Match Type */
-            match_type?: string | null;
             /** Name */
             name: string;
-            primary_shooter: components["schemas"]["CreateMatchPrimaryShooter"];
+            primary_shooter?: components["schemas"]["CreateMatchPrimaryShooter"] | null;
             /** Project Folder */
             project_folder?: string | null;
+            /** Shooters */
+            shooters?: components["schemas"]["CreateMatchShooter"][];
             /** Stages */
             stages: components["schemas"]["CreateMatchStageDraft"][];
         };
         /**
          * CreateMatchPrimaryShooter
-         * @description Primary-shooter section of the manual-create form.
+         * @description One typed shooter (the form before it took several).
          */
         CreateMatchPrimaryShooter: {
             /** Division */
@@ -8328,6 +8370,50 @@ export interface components {
             project_folder?: string | null;
         };
         /**
+         * CreateMatchSettings
+         * @description Where the create page starts: the last parent folder, or the default.
+         */
+        CreateMatchSettings: {
+            /** Exists */
+            exists: boolean;
+            /** Parent Dir */
+            parent_dir: string;
+            /** Remembered */
+            remembered: boolean;
+        };
+        /**
+         * CreateMatchShooter
+         * @description A shooter the manual-create form brings into the new match: typed
+         *     (a name, maybe a division) or picked from an imported results report,
+         *     which adds the power factor and the stage results.
+         */
+        CreateMatchShooter: {
+            /** Division */
+            division?: string | null;
+            /** Name */
+            name: string;
+            /** Power Factor */
+            power_factor?: ("minor" | "major") | null;
+            /** Results */
+            results?: components["schemas"]["CreateMatchShooterResult"][];
+        };
+        /**
+         * CreateMatchShooterResult
+         * @description One stage of a shooter's results, as an imported report gives them.
+         */
+        CreateMatchShooterResult: {
+            /** Hit Factor */
+            hit_factor?: number | null;
+            /** Stage Number */
+            stage_number: number;
+            /** Stage Pct */
+            stage_pct?: number | null;
+            /** Stage Points */
+            stage_points?: number | null;
+            /** Time Seconds */
+            time_seconds?: number | null;
+        };
+        /**
          * CreateMatchStageDraft
          * @description One row of the manual-create stage editor.
          */
@@ -8338,8 +8424,6 @@ export interface components {
             stage_name: string;
             /** Stage Number */
             stage_number: number;
-            /** Target Type */
-            target_type?: string | null;
         };
         /** DecisionsRequest */
         DecisionsRequest: {
@@ -10765,6 +10849,59 @@ export interface components {
             stage_number?: number | null;
             /** Video Path */
             video_path: string;
+        };
+        /** ReportCompetitor */
+        ReportCompetitor: {
+            /** Category */
+            category: string | null;
+            /** Division */
+            division: string;
+            /** Name */
+            name: string;
+            /** Number */
+            number: number;
+            /**
+             * Power Factor
+             * @enum {string}
+             */
+            power_factor: "minor" | "major";
+            /** Results */
+            results: components["schemas"]["ReportStageResult"][];
+        };
+        /** ReportStage */
+        ReportStage: {
+            /** Expected Rounds */
+            expected_rounds: number | null;
+            /** Max Points */
+            max_points: number | null;
+            /** Stage Name */
+            stage_name: string;
+            /** Stage Number */
+            stage_number: number;
+        };
+        /** ReportStageResult */
+        ReportStageResult: {
+            /** Hit Factor */
+            hit_factor: number;
+            /** Points */
+            points: number;
+            /** Stage Number */
+            stage_number: number;
+            /** Stage Pct */
+            stage_pct: number;
+            /** Time Seconds */
+            time_seconds: number | null;
+        };
+        /** ResultsReport */
+        ResultsReport: {
+            /** Competitors */
+            competitors: components["schemas"]["ReportCompetitor"][];
+            /** Match Date */
+            match_date: string | null;
+            /** Match Name */
+            match_name: string;
+            /** Stages */
+            stages: components["schemas"]["ReportStage"][];
         };
         /** RetryBody */
         RetryBody: {
@@ -15588,6 +15725,39 @@ export interface operations {
             };
         };
     };
+    import_results_pdf_api_match_import_results_pdf_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_results_pdf_api_match_import_results_pdf_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultsReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     merge_execute_api_match_merge_execute_post: {
         parameters: {
             query?: never;
@@ -17630,6 +17800,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_create_match_settings_api_settings_create_match_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateMatchSettings"];
                 };
             };
         };

@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from .. import automation as automation_settings
-from .. import camera_select, match_model, user_config
+from .. import camera_select, match_model, ssi_results_pdf, user_config
 from .. import coach as coach_module
 from ..access import Feature
 from ..audit_revision import audit_revision
@@ -38,7 +38,7 @@ from ..sync.client import SyncClientError
 from ..sync.plan import build_push_plan
 from ..sync.pull import plan_pull
 from ..sync.state import SyncState, load_sync_state, save_sync_state
-from . import export_storage, stage_edit
+from . import export_storage, stage_details_api, stage_edit
 from . import server as _server
 from . import shooter_move as shooter_move_module
 from .access_gate import require_feature
@@ -68,6 +68,7 @@ from .server import (
     CompareShotPoint,
     CreateMatchCompetitorPick,
     CreateMatchManualRequest,
+    CreateMatchShooter,
     HealthResponse,
     MergePlanResponse,
     MergePlanShooterMove,
@@ -871,6 +872,53 @@ def list_match_templates(request: Request) -> JSONResponse:
     return JSONResponse({"templates": payload})
 
 
+_RESULT_SCORE_FIELDS = ("stage_points", "hit_factor", "stage_pct")
+
+
+def _result_rows(shooter: CreateMatchShooter) -> stage_details_api.StageDetailsRequest:
+    """A new shooter's results as the rows Stage details would save."""
+    return stage_details_api.StageDetailsRequest(
+        power_factor=shooter.power_factor,
+        rows=[
+            stage_details_api.StageDetailsRow(
+                stage_number=r.stage_number,
+                time_seconds=r.time_seconds,
+                stage_points=r.stage_points,
+                hit_factor=r.hit_factor,
+                stage_pct=r.stage_pct,
+                manual=[f for f in _RESULT_SCORE_FIELDS if getattr(r, f) is not None],
+            )
+            for r in shooter.results
+        ],
+    )
+
+
+#: A results report is tens of kilobytes; this refuses anything that is not one.
+RESULTS_PDF_MAX_BYTES = 5 * 1024 * 1024
+
+
+@router.post(
+    "/api/match/import/results-pdf",
+    response_model=ssi_results_pdf.ResultsReport,
+    dependencies=[Depends(require_feature(Feature.create_match))],
+)
+async def import_results_pdf(file: UploadFile = File(...)) -> ssi_results_pdf.ResultsReport:
+    """Read a Shoot'n Score It "Results per stage and division" PDF for the
+    create page: match, stages and every competitor's results. Nothing is
+    stored; the page sends what the user picks to ``create-manual``."""
+    data = await file.read(RESULTS_PDF_MAX_BYTES + 1)
+    if len(data) > RESULTS_PDF_MAX_BYTES:
+        raise HTTPException(status_code=413, detail="That file is too large to be a results report.")
+    try:
+        return ssi_results_pdf.parse_results_pdf(data)
+    except ssi_results_pdf.NotAResultsReportError as exc:
+        logger.info("results PDF refused: %s", exc)
+        raise HTTPException(
+            status_code=400,
+            detail="This is not a Results per stage and division PDF from Shoot'n Score It.",
+        ) from None
+
+
 @router.post("/api/match/create-manual", dependencies=[Depends(require_feature(Feature.create_match))])
 async def create_match_manual(request: Request, req: CreateMatchManualRequest) -> HealthResponse:
     """Scaffold a Match folder from the manual create-match form (#322).
@@ -888,6 +936,17 @@ async def create_match_manual(request: Request, req: CreateMatchManualRequest) -
     host filesystem picker (#425).
     """
     state = request.app.state.splitsmith_state
+    shooters = list(req.shooters)
+    if not shooters and req.primary_shooter is not None:
+        shooters = [CreateMatchShooter(name=req.primary_shooter.name, division=req.primary_shooter.division)]
+    shooters = [s for s in shooters if s.name.strip()]
+    if not shooters:
+        raise HTTPException(status_code=400, detail="at least one shooter is required")
+    known = {draft.stage_number for draft in req.stages}
+    for entry in shooters:
+        unknown = [r.stage_number for r in entry.results if r.stage_number not in known]
+        if unknown:
+            raise HTTPException(status_code=400, detail=f"No stage {unknown[0]} in this match.")
     target = _server._resolve_create_target(state, project_folder=req.project_folder, name=req.name)
     if (target / match_model.MATCH_FILE).exists():
         raise HTTPException(
@@ -926,42 +985,47 @@ async def create_match_manual(request: Request, req: CreateMatchManualRequest) -
     ]
     match.save(target)
 
-    shooter_slug = match_model.mint_shooter_slug()
-    shooter = match_model.Shooter(
-        slug=shooter_slug,
-        name=req.primary_shooter.name,
-        stages=[match_model.ShooterStageData(stage_number=draft.stage_number) for draft in req.stages],
-    )
-    try:
-        match.add_shooter(target, shooter)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    for entry in shooters:
+        shooter_slug = match_model.mint_shooter_slug(taken=set(match.shooters))
+        shooter = match_model.Shooter(
+            slug=shooter_slug,
+            name=entry.name,
+            stages=[match_model.ShooterStageData(stage_number=draft.stage_number) for draft in req.stages],
+        )
+        try:
+            match.add_shooter(target, shooter)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    shooter_root = match_model.Match.shooter_root(target, shooter_slug)
-    # The legacy MatchProject inside the shooter dir needs to mirror the
-    # match-level stage definitions so the existing audit/ingest endpoints
-    # have stages to operate on. We seed it directly rather than relying
-    # on the user re-importing scoreboard data.
-    legacy = MatchProject.init(shooter_root, name=req.name)
-    legacy.bind_state(docs, slug=shooter_slug, version=0)
-    legacy.competitor_name = req.primary_shooter.name
-    legacy.match_date = req.match_date
-    if not legacy.stages:
-        for draft in req.stages:
-            legacy.stages.append(
-                StageEntry(
-                    stage_number=draft.stage_number,
-                    stage_name=draft.stage_name or f"Stage {draft.stage_number}",
-                    time_seconds=0.0,
-                    stage_rounds=(
-                        StageRounds(expected=draft.expected_rounds)
-                        if draft.expected_rounds is not None and draft.expected_rounds > 0
-                        else None
-                    ),
-                    placeholder=False,
+        shooter_root = match_model.Match.shooter_root(target, shooter_slug)
+        # The legacy MatchProject inside the shooter dir needs to mirror the
+        # match-level stage definitions so the existing audit/ingest endpoints
+        # have stages to operate on. We seed it directly rather than relying
+        # on the user re-importing scoreboard data.
+        legacy = MatchProject.init(shooter_root, name=req.name)
+        legacy.bind_state(docs, slug=shooter_slug, version=0)
+        legacy.competitor_name = entry.name
+        legacy.competitor_division = entry.division or None
+        legacy.match_date = req.match_date
+        if not legacy.stages:
+            for draft in req.stages:
+                legacy.stages.append(
+                    StageEntry(
+                        stage_number=draft.stage_number,
+                        stage_name=draft.stage_name or f"Stage {draft.stage_number}",
+                        time_seconds=0.0,
+                        stage_rounds=(
+                            StageRounds(expected=draft.expected_rounds)
+                            if draft.expected_rounds is not None and draft.expected_rounds > 0
+                            else None
+                        ),
+                        placeholder=False,
+                    )
                 )
-            )
-    legacy.save(shooter_root)
+        # Imported results go in the way Stage details saves typed ones, so
+        # they read as entered and a later paste of hits works as usual.
+        stage_details_api.apply_rows(legacy, _result_rows(entry))
+        legacy.save(shooter_root)
 
     # Register the match folder so the alias middleware can
     # resolve its id immediately; record it in recent-projects
@@ -970,6 +1034,7 @@ async def create_match_manual(request: Request, req: CreateMatchManualRequest) -
         recorded, match_id = await _server._register_match_at(state, target, fallback_name=req.name)
     except OSError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    _server._remember_match_parent(target)
     return _server._register_response(state, target.resolve(), recorded, match_id)
 
 
@@ -1108,6 +1173,7 @@ async def create_match_from_scoreboard(
         recorded, match_id = await _server._register_match_at(state, target, fallback_name=req.name)
     except OSError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    _server._remember_match_parent(target)
     return _server._register_response(state, target.resolve(), recorded, match_id)
 
 

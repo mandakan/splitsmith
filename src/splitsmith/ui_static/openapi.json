@@ -1120,6 +1120,20 @@
     "title": "Body_import_project_endpoint_api_me_projects_import_post",
     "type": "object"
    },
+   "Body_import_results_pdf_api_match_import_results_pdf_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_import_results_pdf_api_match_import_results_pdf_post",
+    "type": "object"
+   },
    "Body_upload_brand_logo_api_looks__name__brand_logo_post": {
     "properties": {
      "file": {
@@ -2776,30 +2790,8 @@
     "type": "object"
    },
    "CreateMatchManualRequest": {
-    "description": "Body for POST /api/match/create-manual (#322).\n\nScaffolds a Match folder with the supplied stages + the primary shooter\nregistered. The first shooter's directory is bound on success so the\nrest of the server (which still speaks legacy ``MatchProject``) keeps\nworking unchanged.",
+    "description": "Body for POST /api/match/create-manual (#322).\n\nScaffolds a Match folder with the supplied stages and shooters. At\nleast one shooter is required: ``shooters``, or ``primary_shooter``\nas the one-shooter shorthand.",
     "properties": {
-     "club": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Club"
-     },
-     "default_division": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Default Division"
-     },
      "match_date": {
       "anyOf": [
        {
@@ -2812,23 +2804,19 @@
       ],
       "title": "Match Date"
      },
-     "match_type": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Match Type"
-     },
      "name": {
       "title": "Name",
       "type": "string"
      },
      "primary_shooter": {
-      "$ref": "#/components/schemas/CreateMatchPrimaryShooter"
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CreateMatchPrimaryShooter"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "project_folder": {
       "anyOf": [
@@ -2841,6 +2829,13 @@
       ],
       "title": "Project Folder"
      },
+     "shooters": {
+      "items": {
+       "$ref": "#/components/schemas/CreateMatchShooter"
+      },
+      "title": "Shooters",
+      "type": "array"
+     },
      "stages": {
       "items": {
        "$ref": "#/components/schemas/CreateMatchStageDraft"
@@ -2851,14 +2846,13 @@
     },
     "required": [
      "name",
-     "stages",
-     "primary_shooter"
+     "stages"
     ],
     "title": "CreateMatchManualRequest",
     "type": "object"
    },
    "CreateMatchPrimaryShooter": {
-    "description": "Primary-shooter section of the manual-create form.",
+    "description": "One typed shooter (the form before it took several).",
     "properties": {
      "division": {
       "anyOf": [
@@ -2925,6 +2919,135 @@
     "title": "CreateMatchScoreboardRequest",
     "type": "object"
    },
+   "CreateMatchSettings": {
+    "description": "Where the create page starts: the last parent folder, or the default.",
+    "properties": {
+     "exists": {
+      "title": "Exists",
+      "type": "boolean"
+     },
+     "parent_dir": {
+      "title": "Parent Dir",
+      "type": "string"
+     },
+     "remembered": {
+      "title": "Remembered",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "exists",
+     "parent_dir",
+     "remembered"
+    ],
+    "title": "CreateMatchSettings",
+    "type": "object"
+   },
+   "CreateMatchShooter": {
+    "description": "A shooter the manual-create form brings into the new match: typed\n(a name, maybe a division) or picked from an imported results report,\nwhich adds the power factor and the stage results.",
+    "properties": {
+     "division": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Division"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "power_factor": {
+      "anyOf": [
+       {
+        "enum": [
+         "minor",
+         "major"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Power Factor"
+     },
+     "results": {
+      "items": {
+       "$ref": "#/components/schemas/CreateMatchShooterResult"
+      },
+      "title": "Results",
+      "type": "array"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "CreateMatchShooter",
+    "type": "object"
+   },
+   "CreateMatchShooterResult": {
+    "description": "One stage of a shooter's results, as an imported report gives them.",
+    "properties": {
+     "hit_factor": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hit Factor"
+     },
+     "stage_number": {
+      "title": "Stage Number",
+      "type": "integer"
+     },
+     "stage_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stage Pct"
+     },
+     "stage_points": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stage Points"
+     },
+     "time_seconds": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Time Seconds"
+     }
+    },
+    "required": [
+     "stage_number"
+    ],
+    "title": "CreateMatchShooterResult",
+    "type": "object"
+   },
    "CreateMatchStageDraft": {
     "description": "One row of the manual-create stage editor.",
     "properties": {
@@ -2946,17 +3069,6 @@
      "stage_number": {
       "title": "Stage Number",
       "type": "integer"
-     },
-     "target_type": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Target Type"
      }
     },
     "required": [
@@ -8077,6 +8189,182 @@
      "video_path"
     ],
     "title": "RemoveVideoRequest",
+    "type": "object"
+   },
+   "ReportCompetitor": {
+    "properties": {
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
+     "division": {
+      "title": "Division",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "number": {
+      "title": "Number",
+      "type": "integer"
+     },
+     "power_factor": {
+      "enum": [
+       "minor",
+       "major"
+      ],
+      "title": "Power Factor",
+      "type": "string"
+     },
+     "results": {
+      "items": {
+       "$ref": "#/components/schemas/ReportStageResult"
+      },
+      "title": "Results",
+      "type": "array"
+     }
+    },
+    "required": [
+     "category",
+     "division",
+     "name",
+     "number",
+     "power_factor",
+     "results"
+    ],
+    "title": "ReportCompetitor",
+    "type": "object"
+   },
+   "ReportStage": {
+    "properties": {
+     "expected_rounds": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected Rounds"
+     },
+     "max_points": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Points"
+     },
+     "stage_name": {
+      "title": "Stage Name",
+      "type": "string"
+     },
+     "stage_number": {
+      "title": "Stage Number",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "expected_rounds",
+     "max_points",
+     "stage_name",
+     "stage_number"
+    ],
+    "title": "ReportStage",
+    "type": "object"
+   },
+   "ReportStageResult": {
+    "properties": {
+     "hit_factor": {
+      "title": "Hit Factor",
+      "type": "number"
+     },
+     "points": {
+      "title": "Points",
+      "type": "integer"
+     },
+     "stage_number": {
+      "title": "Stage Number",
+      "type": "integer"
+     },
+     "stage_pct": {
+      "title": "Stage Pct",
+      "type": "number"
+     },
+     "time_seconds": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Time Seconds"
+     }
+    },
+    "required": [
+     "hit_factor",
+     "points",
+     "stage_number",
+     "stage_pct",
+     "time_seconds"
+    ],
+    "title": "ReportStageResult",
+    "type": "object"
+   },
+   "ResultsReport": {
+    "properties": {
+     "competitors": {
+      "items": {
+       "$ref": "#/components/schemas/ReportCompetitor"
+      },
+      "title": "Competitors",
+      "type": "array"
+     },
+     "match_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Match Date"
+     },
+     "match_name": {
+      "title": "Match Name",
+      "type": "string"
+     },
+     "stages": {
+      "items": {
+       "$ref": "#/components/schemas/ReportStage"
+      },
+      "title": "Stages",
+      "type": "array"
+     }
+    },
+    "required": [
+     "competitors",
+     "match_date",
+     "match_name",
+     "stages"
+    ],
+    "title": "ResultsReport",
     "type": "object"
    },
    "RetryBody": {
@@ -16342,6 +16630,45 @@
     "summary": "Get Strip"
    }
   },
+  "/api/match/import/results-pdf": {
+   "post": {
+    "description": "Read a Shoot'n Score It \"Results per stage and division\" PDF for the\ncreate page: match, stages and every competitor's results. Nothing is\nstored; the page sends what the user picks to ``create-manual``.",
+    "operationId": "import_results_pdf_api_match_import_results_pdf_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_import_results_pdf_api_match_import_results_pdf_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResultsReport"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Import Results Pdf"
+   }
+  },
   "/api/match/merge/execute": {
    "post": {
     "description": "Execute a merge and bind the new match's first shooter as the\nactive project so the user lands on a working session immediately.\n\nRefuses if the destination already contains ``match.json`` (the\nplan validation does the same check, but the user could race\nbetween plan + execute). Records the new match in the recent-\nprojects index so the picker picks it up.",
@@ -18692,6 +19019,25 @@
      }
     },
     "summary": "Put Global Auto Sync"
+   }
+  },
+  "/api/settings/create-match": {
+   "get": {
+    "description": "The parent folder the create page starts from (local only).",
+    "operationId": "get_create_match_settings_api_settings_create_match_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CreateMatchSettings"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Create Match Settings"
    }
   },
   "/api/settings/detection-model": {

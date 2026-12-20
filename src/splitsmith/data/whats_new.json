@@ -1,6 +1,18 @@
 {
   "entries": [
     {
+      "id": "results-pdf-import",
+      "date": "2026-12-20",
+      "title": "Create a match from a results PDF",
+      "body": "On New match, Manual setup, import the Results per stage and division PDF from Shoot'n Score It, then tick the shooters you filmed. Stages, times and scores are filled in."
+    },
+    {
+      "id": "create-folder-remembered",
+      "date": "2026-12-20",
+      "title": "New matches remember where they go",
+      "body": "Manual setup now has the same folder picker as the scoreboard tab, and both start in the folder you used last."
+    },
+    {
       "id": "windows-app",
       "date": "2026-10-27",
       "title": "Splitsmith for Windows",

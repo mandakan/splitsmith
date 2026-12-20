@@ -5370,23 +5370,42 @@ class CreateMatchStageDraft(BaseModel):
     stage_number: int
     stage_name: str
     expected_rounds: int | None = None
-    target_type: str | None = None
 
 
 class CreateMatchPrimaryShooter(BaseModel):
-    """Primary-shooter section of the manual-create form."""
+    """One typed shooter (the form before it took several)."""
 
     name: str
     division: str | None = None
 
 
+class CreateMatchShooterResult(BaseModel):
+    """One stage of a shooter's results, as an imported report gives them."""
+
+    stage_number: int
+    time_seconds: float | None = None
+    stage_points: float | None = None
+    hit_factor: float | None = None
+    stage_pct: float | None = None
+
+
+class CreateMatchShooter(BaseModel):
+    """A shooter the manual-create form brings into the new match: typed
+    (a name, maybe a division) or picked from an imported results report,
+    which adds the power factor and the stage results."""
+
+    name: str
+    division: str | None = None
+    power_factor: Literal["minor", "major"] | None = None
+    results: list[CreateMatchShooterResult] = Field(default_factory=list)
+
+
 class CreateMatchManualRequest(BaseModel):
     """Body for POST /api/match/create-manual (#322).
 
-    Scaffolds a Match folder with the supplied stages + the primary shooter
-    registered. The first shooter's directory is bound on success so the
-    rest of the server (which still speaks legacy ``MatchProject``) keeps
-    working unchanged.
+    Scaffolds a Match folder with the supplied stages and shooters. At
+    least one shooter is required: ``shooters``, or ``primary_shooter``
+    as the one-shooter shorthand.
     """
 
     name: str
@@ -5396,11 +5415,9 @@ class CreateMatchManualRequest(BaseModel):
     # match lands on their disk. See ``_resolve_create_target``.
     project_folder: str | None = None
     match_date: date | None = None
-    club: str | None = None
-    match_type: str | None = None
-    default_division: str | None = None
     stages: list[CreateMatchStageDraft]
-    primary_shooter: CreateMatchPrimaryShooter
+    shooters: list[CreateMatchShooter] = Field(default_factory=list)
+    primary_shooter: CreateMatchPrimaryShooter | None = None
 
 
 class CreateMatchCompetitorPick(BaseModel):
@@ -5829,6 +5846,26 @@ class DetectionModelSettings(BaseModel):
     required: list[str] = Field(description="Model registry slugs that set needs; none for ``base``.")
     present: bool = Field(description="Every required artifact is cached and verified.")
     active_job: str | None = Field(description="The running model download job, if any.")
+
+
+class CreateMatchSettings(BaseModel):
+    """Where the create page starts: the last parent folder, or the default."""
+
+    parent_dir: str
+    #: False when a remembered folder is not there now (an unplugged drive).
+    exists: bool
+    remembered: bool
+
+
+def _remember_match_parent(target: Path) -> None:
+    """Record the folder a new match was created in. Hosted never does."""
+    if _hosted_mode_active():
+        return
+    prefs = user_config.load_global_prefs()
+    parent = target.resolve().parent.as_posix()
+    if prefs.last_match_parent_dir != parent:
+        prefs.last_match_parent_dir = parent
+        user_config.save_global_prefs(prefs)
 
 
 class ScrubSettingsRequest(BaseModel):
@@ -9711,6 +9748,20 @@ def create_app(
         prefs.auto_sync_enabled = req.enabled
         user_config.save_global_prefs(prefs)
         return JSONResponse({"global_enabled": prefs.auto_sync_enabled})
+
+    @app.get("/api/settings/create-match", response_model=CreateMatchSettings)
+    async def get_create_match_settings() -> CreateMatchSettings:
+        """The parent folder the create page starts from (local only)."""
+        if _hosted_mode_active():
+            raise HTTPException(status_code=404, detail="not found")
+        remembered = user_config.load_global_prefs().last_match_parent_dir
+        if not remembered:
+            return CreateMatchSettings(
+                parent_dir=(Path.home() / "Splitsmith").as_posix(), exists=True, remembered=False
+            )
+        return CreateMatchSettings(
+            parent_dir=remembered, exists=_is_dir_with_timeout(Path(remembered)), remembered=True
+        )
 
     @app.get("/api/settings/scrub")
     async def get_scrub_settings() -> JSONResponse:

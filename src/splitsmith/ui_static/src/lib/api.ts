@@ -2111,19 +2111,13 @@ export interface RecentProjectDetail {
 
 export type CreateMatchStageDraft = Schema["CreateMatchStageDraft"];
 
-export interface CreateMatchManualBody {
-  name: string;
-  /** Optional in hosted mode -- server synthesizes
-   *  ``users/<user_id>/projects/<slug>/`` under ``$SPLITSMITH_PROJECTS_DIR``
-   *  when omitted/null. Required in local mode. */
-  project_folder?: string | null;
-  match_date?: string | null;
-  club?: string | null;
-  match_type?: string | null;
-  default_division?: string | null;
-  stages: CreateMatchStageDraft[];
-  primary_shooter: { name: string; division?: string | null };
-}
+export type CreateMatchShooter = Schema["CreateMatchShooter"];
+export type CreateMatchManualBody = Schema["CreateMatchManualRequest"];
+/** Where the create page starts: the last parent folder, or the default. */
+export type CreateMatchSettings = Schema["CreateMatchSettings"];
+/** An SSI "Results per stage and division" report, read from its PDF. */
+export type ResultsReport = Schema["ResultsReport"];
+export type ReportCompetitor = Schema["ReportCompetitor"];
 
 /** One competitor pulled from a scoreboard match's roster, ready to be
  *  materialised as a shooter when the match is created. No "primary" /
