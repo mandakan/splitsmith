@@ -5370,23 +5370,42 @@ class CreateMatchStageDraft(BaseModel):
     stage_number: int
     stage_name: str
     expected_rounds: int | None = None
-    target_type: str | None = None
 
 
 class CreateMatchPrimaryShooter(BaseModel):
-    """Primary-shooter section of the manual-create form."""
+    """One typed shooter (the form before it took several)."""
 
     name: str
     division: str | None = None
 
 
+class CreateMatchShooterResult(BaseModel):
+    """One stage of a shooter's results, as an imported report gives them."""
+
+    stage_number: int
+    time_seconds: float | None = None
+    stage_points: float | None = None
+    hit_factor: float | None = None
+    stage_pct: float | None = None
+
+
+class CreateMatchShooter(BaseModel):
+    """A shooter the manual-create form brings into the new match: typed
+    (a name, maybe a division) or picked from an imported results report,
+    which adds the power factor and the stage results."""
+
+    name: str
+    division: str | None = None
+    power_factor: Literal["minor", "major"] | None = None
+    results: list[CreateMatchShooterResult] = Field(default_factory=list)
+
+
 class CreateMatchManualRequest(BaseModel):
     """Body for POST /api/match/create-manual (#322).
 
-    Scaffolds a Match folder with the supplied stages + the primary shooter
-    registered. The first shooter's directory is bound on success so the
-    rest of the server (which still speaks legacy ``MatchProject``) keeps
-    working unchanged.
+    Scaffolds a Match folder with the supplied stages and shooters. At
+    least one shooter is required: ``shooters``, or ``primary_shooter``
+    as the one-shooter shorthand.
     """
 
     name: str
@@ -5396,11 +5415,9 @@ class CreateMatchManualRequest(BaseModel):
     # match lands on their disk. See ``_resolve_create_target``.
     project_folder: str | None = None
     match_date: date | None = None
-    club: str | None = None
-    match_type: str | None = None
-    default_division: str | None = None
     stages: list[CreateMatchStageDraft]
-    primary_shooter: CreateMatchPrimaryShooter
+    shooters: list[CreateMatchShooter] = Field(default_factory=list)
+    primary_shooter: CreateMatchPrimaryShooter | None = None
 
 
 class CreateMatchCompetitorPick(BaseModel):
