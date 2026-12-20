@@ -1,12 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import type { Job, ShooterListEntry, TriageCell, TriageResponse } from "@/lib/api";
+import type {
+  AutoSyncStatus,
+  Job,
+  ShooterListEntry,
+  SyncStatusResponse,
+  TriageCell,
+  TriageResponse,
+} from "@/lib/api";
 import {
   buildOverviewRows,
   formatClock,
   nextAction,
+  overviewNotice,
   overviewStats,
   rowAction,
+  syncNotice,
 } from "@/lib/overview";
 
 function cell(over: Partial<TriageCell>): TriageCell {
@@ -250,5 +259,102 @@ describe("the tone check (spec 2026-10-17)", () => {
 
   it("never flags against an older server that sends no threshold", () => {
     expect(checkBeep(-51, null)).toBeNull();
+  });
+});
+
+describe("overviewNotice: the page's one notice slot", () => {
+  const details = {
+    shooters: [{ slug: "s1", name: "Mathias" }],
+    title: "Mathias has stages without a time",
+  };
+  const all = {
+    errors: ["Could not load the stage list."],
+    details,
+    editDenied: false,
+    sync: "Auto-sync paused: token expired",
+    reel: true,
+  };
+  const none = { errors: [], details: null, editDenied: false, sync: null, reel: false };
+
+  it("shows nothing when nothing is waiting", () => {
+    expect(overviewNotice(none)).toBeNull();
+  });
+
+  it("orders error, stage details, sync trouble, highlight reel", () => {
+    expect(overviewNotice(all)?.kind).toBe("error");
+    expect(overviewNotice({ ...all, errors: [] })?.kind).toBe("stage_details");
+    expect(overviewNotice({ ...all, errors: [], details: null })?.kind).toBe("sync");
+    expect(overviewNotice({ ...all, errors: [], details: null, sync: null })?.kind).toBe("reel");
+  });
+
+  it("shows the first error that is set, and only one", () => {
+    expect(overviewNotice({ ...none, errors: [null, "Could not accept the stage.", "Other"] })).toEqual({
+      kind: "error",
+      text: "Could not accept the stage.",
+    });
+  });
+
+  it("skips stage details for a viewer who cannot edit", () => {
+    expect(overviewNotice({ ...all, errors: [], editDenied: true })?.kind).toBe("sync");
+  });
+
+  it("names the first untimed shooter as the fix", () => {
+    expect(overviewNotice({ ...none, details })).toEqual({
+      kind: "stage_details",
+      title: "Mathias has stages without a time",
+      slug: "s1",
+      name: "Mathias",
+    });
+  });
+});
+
+describe("syncNotice: sync news that needs the user", () => {
+  const ok: SyncStatusResponse = {
+    configured: true,
+    errors: [],
+    last_synced_at: "2026-12-01T10:00:00Z",
+    pending_docs: 0,
+    pending_media: 0,
+    remote_changes: 0,
+    stale: false,
+  } as SyncStatusResponse;
+  const auto: AutoSyncStatus = {
+    enabled: true,
+    setting: null,
+    global_enabled: true,
+    paused_reason: null,
+    full_media: false,
+    full_trims_on_hosted: 0,
+    last_auto: null,
+  };
+
+  it("is quiet when sync is fine, not set up, or not loaded", () => {
+    expect(syncNotice(ok, auto)).toBeNull();
+    expect(syncNotice({ ...ok, configured: false, last_synced_at: null }, null)).toBeNull();
+    expect(syncNotice(null, null)).toBeNull();
+    expect(syncNotice({ ...ok, stale: true, pending_media: 3 }, auto)).toBeNull();
+  });
+
+  it("speaks up for a deleted hosted match first", () => {
+    expect(syncNotice({ ...ok, errors: ["x"] }, { ...auto, hosted_deleted: true, paused_reason: "p" })).toBe(
+      "Deleted on hosted. Sync is off for this match.",
+    );
+  });
+
+  it("then a paused or failed auto-sync, plan errors, and newer hosted changes", () => {
+    expect(syncNotice(ok, { ...auto, paused_reason: "the token expired" })).toBe(
+      "Auto-sync paused: the token expired",
+    );
+    expect(
+      syncNotice(ok, { ...auto, last_auto: { at: "", ok: false, message: "timeout", conflicts: 0, notes: 0 } }),
+    ).toBe("Last auto-sync failed: timeout");
+    expect(syncNotice({ ...ok, errors: ["a clip is outside the match folder"] }, auto)).toBe(
+      "Sync cannot run: a clip is outside the match folder",
+    );
+    expect(syncNotice({ ...ok, remote_changes: 2 }, auto)).toBe("Hosted has newer changes.");
+  });
+
+  it("ignores a paused or failed auto-sync while auto-sync is off", () => {
+    expect(syncNotice(ok, { ...auto, enabled: false, paused_reason: "p" })).toBeNull();
   });
 });

@@ -2,9 +2,9 @@
  * Home -- the match Overview (spec 2026-09-13 s4.2, UX PR 3).
  *
  * Answers "what is blocking this match and what do I do next" in one
- * screen: a PageHeader whose primary button is the loop's next step, the
- * hosted-sync row on desktop installs, five stats, and the stage pipeline
- * table (one row per stage, one action per row). Beep review's Confirm
+ * screen: a PageHeader whose primary button is the loop's next step, at
+ * most one notice (`overviewNotice` picks it), five stats, and the stage
+ * pipeline table (one row per stage, one action per row). Beep review's Confirm
  * and Triage's Accept are row actions here; those pages stay until PR 5
  * and PR 8 retire them.
  *
@@ -19,9 +19,10 @@ import { Link, useOutletContext, useParams } from "react-router-dom";
 import { DesktopRequestsSheet } from "@/components/desktop/DesktopRequestsSheet";
 import { EditStagesDrawer } from "@/components/match/EditStagesDrawer";
 import type { MatchShellOutletContext } from "@/components/match/MatchShell";
-import { DetectionModelCard } from "@/components/match/DetectionModelCard";
-import { SyncCard } from "@/components/match/SyncCard";
 import { OverviewCards } from "@/components/overview/OverviewCards";
+import { OverviewNotice } from "@/components/overview/OverviewNotice";
+import { OverviewSettingsSheet } from "@/components/overview/OverviewSettingsSheet";
+import { useSyncNotice } from "@/components/overview/useSyncNotice";
 import { OverviewTable, type OverviewHrefs } from "@/components/overview/OverviewTable";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/Chip";
@@ -39,13 +40,15 @@ import { pickDefaultShooterSlug } from "@/lib/defaultShooter";
 import { useDeploymentMode } from "@/lib/features";
 import { queueItemHref, queueOrder, reviewEntryText } from "@/lib/beepQueue";
 import { isJobActive } from "@/lib/jobs";
-import { HighlightReelCard } from "@/components/overview/HighlightReelCard";
+import { useHighlightReadiness } from "@/components/overview/useHighlightReadiness";
+import { showReelCard } from "@/lib/highlightReel";
 import { useMatchHref } from "@/lib/matchHref";
 import { detailsNotice as buildDetailsNotice } from "@/lib/stageDetails";
 import {
   buildOverviewRows,
   formatClock,
   nextAction,
+  overviewNotice,
   overviewStats,
 } from "@/lib/overview";
 import { useIsMobile } from "@/lib/useIsMobile";
@@ -99,6 +102,9 @@ export function Home() {
   const [stagesError, setStagesError] = useState<string | null>(null);
   const [editStagesOpen, setEditStagesOpen] = useState(false);
   const [acceptError, setAcceptError] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  // Bumped when a job settles or the Settings sheet closes: re-reads sync.
+  const [syncVersion, setSyncVersion] = useState(0);
 
   const loadTriage = useCallback(async () => {
     try {
@@ -123,7 +129,10 @@ export function Home() {
     const activeNow = new Set(jobs.filter(isJobActive).map((j) => j.id));
     const settled = [...prevActiveRef.current].some((id) => !activeNow.has(id));
     prevActiveRef.current = activeNow;
-    if (settled) void loadTriage();
+    if (settled) {
+      void loadTriage();
+      setSyncVersion((v) => v + 1);
+    }
   }, [jobs, loadTriage]);
 
   const leadSlug = pickDefaultShooterSlug(shooters) ?? null;
@@ -135,6 +144,17 @@ export function Home() {
   const next = useMemo(() => nextAction(rows), [rows]);
   const beepQueue = useMemo(() => queueOrder(queueItems ?? []), [queueItems]);
   const noFootage = rows.length > 0 && stats.needsFootage === stats.total;
+  const local = deploymentMode === "local";
+  const reelSlug = filterSlug ?? leadSlug;
+  const readiness = useHighlightReadiness(reelSlug, triage);
+  const syncLine = useSyncNotice(local, syncVersion);
+  const notice = overviewNotice({
+    errors: [triageError, acceptError, stagesError],
+    details: detailsNotice,
+    editDenied,
+    sync: syncLine,
+    reel: readiness != null && showReelCard(readiness),
+  });
 
   const hrefs = useMemo<OverviewHrefs>(
     () => ({
@@ -255,6 +275,11 @@ export function Home() {
                 {activeRequests > 0 ? <span className="numeral text-muted">{activeRequests}</span> : null}
               </Button>
             ) : null}
+            {local ? (
+              <Button type="button" onClick={() => setSettingsOpen(true)}>
+                Settings
+              </Button>
+            ) : null}
             {editDenied ? null : (
               <Button type="button" onClick={() => void openEditStages()} disabled={stagesLoading}>
                 Edit stages
@@ -293,41 +318,25 @@ export function Home() {
         onCancel={(id) => void desktop.cancel(id)}
       />
 
-      {stagesError ? (
-        <p role="alert" className="mb-3 text-sm text-led-text">
-          {stagesError}
-        </p>
-      ) : null}
-      {acceptError ? (
-        <p role="alert" className="mb-3 text-sm text-led-text">
-          {acceptError}
-        </p>
-      ) : null}
-      {triageError ? (
-        <p role="alert" className="mb-3 text-sm text-led-text">
-          {triageError}
-        </p>
+      {local ? (
+        <OverviewSettingsSheet
+          open={settingsOpen}
+          onClose={() => {
+            setSettingsOpen(false);
+            setSyncVersion((v) => v + 1);
+          }}
+          jobs={jobs}
+          matchId={matchId}
+        />
       ) : null}
 
-      {detailsNotice && !editDenied ? (
-        <div className="mb-4 flex flex-wrap items-start gap-3 rounded-[10px] border border-rule bg-surface px-4 py-3">
-          <div className="min-w-0 flex-1">
-            <p className="text-md font-medium text-ink">{detailsNotice.title}</p>
-            <p className="mt-1 text-sm text-ink-2">
-              Add each stage&apos;s time and the order the stages were shot. The order lets Add footage place
-              clips when camera clocks are off, the time is needed to trim, and scores appear on the export cards.
-            </p>
-          </div>
-          <Button asChild>
-            <Link to={href("stage-details", detailsNotice.shooters[0].slug)}>
-              Fill in for {detailsNotice.shooters[0].name}
-            </Link>
-          </Button>
-        </div>
-      ) : null}
-
-      {deploymentMode === "local" ? <SyncCard jobs={jobs} matchId={matchId} /> : null}
-      {deploymentMode === "local" ? <DetectionModelCard /> : null}
+      <OverviewNotice
+        notice={notice}
+        href={href}
+        reelSlug={reelSlug}
+        readiness={readiness}
+        onOpenSettings={() => setSettingsOpen(true)}
+      />
 
       <StatStrip lead className="mb-4">
         <Stat label="Audited" value={String(stats.audited)} unit={`/ ${stats.total}`} />
@@ -336,10 +345,6 @@ export function Home() {
         <Stat label="Avg split" value={fmt(stats.avgSplit, 3)} unit={stats.avgSplit != null ? "s" : undefined} tone={stats.avgSplit == null ? "dim" : "ink"} />
         <Stat label="Scored time" value={stats.scoredTime != null ? formatClock(stats.scoredTime) : "\u2014"} tone={stats.scoredTime == null ? "dim" : "ink"} />
       </StatStrip>
-
-      {filterSlug ?? leadSlug ? (
-        <HighlightReelCard slug={(filterSlug ?? leadSlug) as string} href={href} version={triage} />
-      ) : null}
 
       {triage == null ? (
         <p className="py-6 text-center text-md text-muted">Loading stages...</p>

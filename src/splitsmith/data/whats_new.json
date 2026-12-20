@@ -1,6 +1,12 @@
 {
   "entries": [
     {
+      "id": "overview-settings-sheet",
+      "date": "2026-12-20",
+      "title": "Sync and audio model under Settings",
+      "body": "Hosted sync and the audio model for head cameras moved from the Overview into Settings, beside Edit stages. The Overview now shows one notice at a time."
+    },
+    {
       "id": "results-pdf-import",
       "date": "2026-12-20",
       "title": "Create a match from a results PDF",

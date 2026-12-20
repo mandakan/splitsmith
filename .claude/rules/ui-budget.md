@@ -55,6 +55,10 @@ Triage and Jobs have no pages (`/triage`, `/jobs` redirect to Overview).
 - **Overview** (`pages/Home.tsx`, `components/overview/*`, `lib/overview.ts`):
   a new per-stage state or action is a `rowAction` case. Rows carry accept /
   audit and the flag count; the progress strip and its drawer are Jobs.
+  The page shows at most one notice, chosen by `overviewNotice` in priority
+  order (errors, stage details, sync trouble, the highlight reel): a new
+  notice is a case there, never a second row. Settings that are not news
+  (hosted sync, the audio model) live in `OverviewSettingsSheet`.
 - **Splits and the stage page** (`pages/Results.tsx`, `pages/ResultsStage.tsx`,
   `lib/splitsTable.ts`, `components/results/*`,
   `components/share/ShareShell.tsx`). Per-stage split figures for any
