@@ -98,7 +98,8 @@ export function ProjectFolderField({ hostedMode, matchName, onChange }: Props) {
   const nameProblem = useMemo(() => slugProblem(slug, parentDir ?? "", existing), [slug, parentDir, existing]);
   const projectFolder = parentDir && slug && !missing ? projectFolderPath(parentDir, slug) : null;
   const valid = hostedMode || (projectFolder !== null && nameProblem === null);
-  const problem = valid ? null : missing ? "Pick a parent folder." : nameProblem;
+  // The field itself says what is wrong with the name; Create only points to it.
+  const problem = valid ? null : missing ? "Pick a parent folder." : "Check the folder name.";
 
   const report = useRef(onChange);
   report.current = onChange;
@@ -158,7 +159,7 @@ export function ProjectFolderField({ hostedMode, matchName, onChange }: Props) {
           </p>
         )}
       </div>
-      {projectFolder && (
+      {projectFolder && !nameProblem && (
         <div className="border-t border-rule pt-3">
           <Label>Will create</Label>
           <div className="mt-0.5 truncate font-mono text-sm text-ink">{projectFolder}/</div>

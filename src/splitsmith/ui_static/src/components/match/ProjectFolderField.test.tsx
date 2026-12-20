@@ -107,7 +107,8 @@ describe("ProjectFolderField", () => {
     const onChange = vi.fn();
     render(<ProjectFolderField hostedMode={false} matchName="Winter Cup" onChange={onChange} />);
     expect(await screen.findByRole("alert")).toHaveTextContent(/already exists/);
-    expect(last(onChange)).toMatchObject({ valid: false, problem: expect.stringMatching(/already exists/) as string });
+    expect(last(onChange)).toMatchObject({ valid: false, problem: "Check the folder name." });
+    expect(screen.queryByText("Will create")).toBeNull();
   });
 
   it("lets a name be used again when that match is elsewhere or deleted", async () => {
