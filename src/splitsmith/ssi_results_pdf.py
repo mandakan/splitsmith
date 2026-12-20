@@ -28,7 +28,7 @@ _ROW = re.compile(
 _HF_TOLERANCE = 0.001
 
 
-class NotAResultsReport(ValueError):
+class NotAResultsReportError(ValueError):
     """The text is not a results per stage and division report."""
 
 
@@ -93,7 +93,7 @@ def _display_division(division: str, sign: str) -> str:
 
 
 def parse_results_text(text: str) -> ResultsReport:
-    """Read the report's extracted text. Raises :class:`NotAResultsReport`
+    """Read the report's extracted text. Raises :class:`NotAResultsReportError`
     for anything else, including a report whose numbers do not add up."""
     lines = [line.strip() for line in text.replace("\f", "\n").splitlines()]
     lines = [line for line in lines if line and _FOOTER not in line]
@@ -121,12 +121,12 @@ def parse_results_text(text: str) -> ResultsReport:
             continue  # a column header row, in whatever language
         cut = _split_tail(m["tail"], section)
         if cut is None:
-            raise NotAResultsReport(f"row without its division: {line!r}")
+            raise NotAResultsReportError(f"row without its division: {line!r}")
         name, sign, division, category = cut
         number, points = int(m["number"]), int(m["points"])
         seconds, hf, pct = float(m["time"]), float(m["hf"]), float(m["pct"])
         if seconds > 0 and abs(points / seconds - hf) > _HF_TOLERANCE:
-            raise NotAResultsReport(f"hit factor does not match points and time: {line!r}")
+            raise NotAResultsReportError(f"hit factor does not match points and time: {line!r}")
         if pct == 100.0 and stages[stage].max_points is None and float(m["stage_points"]) > 0:
             top = float(m["stage_points"])
             stages[stage].max_points = top
@@ -156,7 +156,7 @@ def parse_results_text(text: str) -> ResultsReport:
         )
 
     if not stages or not competitors or len(title) < 2:
-        raise NotAResultsReport("no stages or competitors found")
+        raise NotAResultsReportError("no stages or competitors found")
     match_date: date | None = None
     if len(title) > 2:
         try:
@@ -175,7 +175,7 @@ def parse_results_text(text: str) -> ResultsReport:
 
 def parse_results_pdf(data: bytes) -> ResultsReport:
     """Read the report from the PDF's bytes. A file that is not a PDF, has
-    no text layer or cannot be opened is :class:`NotAResultsReport` too."""
+    no text layer or cannot be opened is :class:`NotAResultsReportError` too."""
     # Imported here: only the import route needs the PDF reader.
     import io
 
@@ -185,12 +185,12 @@ def parse_results_pdf(data: bytes) -> ResultsReport:
         reader = PdfReader(io.BytesIO(data))
         text = "\n".join(page.extract_text() or "" for page in reader.pages)
     except Exception as exc:  # noqa: BLE001 -- pypdf raises many types on a bad file
-        raise NotAResultsReport(f"unreadable PDF: {exc}") from exc
+        raise NotAResultsReportError(f"unreadable PDF: {exc}") from exc
     return parse_results_text(text)
 
 
 __all__ = [
-    "NotAResultsReport",
+    "NotAResultsReportError",
     "ReportCompetitor",
     "ReportStage",
     "ReportStageResult",

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from splitsmith.ssi_results_pdf import NotAResultsReport, parse_results_text
+from splitsmith.ssi_results_pdf import NotAResultsReportError, parse_results_text
 
 FIXTURES = Path(__file__).parent / "fixtures" / "ssi_results"
 SV = (FIXTURES / "report_sv.txt").read_text(encoding="utf-8")
@@ -79,12 +79,12 @@ def test_english_headers_parse_the_same() -> None:
 
 
 def test_other_text_is_refused() -> None:
-    with pytest.raises(NotAResultsReport):
+    with pytest.raises(NotAResultsReportError):
         parse_results_text("Squad list\nWinter Cup 2026\n1 Kim Berg\n")
-    with pytest.raises(NotAResultsReport):
+    with pytest.raises(NotAResultsReportError):
         parse_results_text("")
 
 
 def test_hit_factor_mismatch_is_refused() -> None:
-    with pytest.raises(NotAResultsReport):
+    with pytest.raises(NotAResultsReportError):
         parse_results_text(SV.replace("5.2336 56 10.70", "9.9999 56 10.70"))

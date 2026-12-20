@@ -10,6 +10,8 @@ import type {
   CompareStageResponse,
   ConnectMatchResponse,
   CreateMatchManualBody,
+  CreateMatchSettings,
+  ResultsReport,
   CreateMatchScoreboardBody,
   DesktopCommand,
   DesktopCommandList,
@@ -144,6 +146,15 @@ export const matchApi = {
 
   /** Create a new match from the manual variant of the create-match form
    *  (#322). Scaffolds match.json + first shooter and binds. */
+  getCreateMatchSettings: () => request<CreateMatchSettings>("/api/settings/create-match"),
+
+  /** Read an SSI results report PDF; nothing is stored. */
+  importResultsPdf: (file: File) => {
+    const form = new FormData();
+    form.append("file", file, file.name);
+    return request<ResultsReport>("/api/match/import/results-pdf", { method: "POST", body: form });
+  },
+
   createMatchManual: (body: CreateMatchManualBody) =>
     request<ServerHealth>("/api/match/create-manual", {
       method: "POST",

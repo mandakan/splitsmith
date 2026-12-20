@@ -92,12 +92,12 @@ class ResultsReport(BaseModel):
     stages: list[ReportStage]
     competitors: list[ReportCompetitor]
 
-class NotAResultsReport(ValueError): ...
+class NotAResultsReportError(ValueError): ...
 
 def parse_results_text(text: str) -> ResultsReport
 ```
 
-Row grammar: `rank pct stage_points hf points time number. name SIGN division rest`. Split the tail at the last occurrence of ` +<Division>` or ` -<Division>` where `<Division>` is the current section's division name, case-insensitive; everything before is the name, the cell after is category/class/ICS (the category may be glued on as `-`: `-Pistol Caliber Carbine Optics- U`). Division display name: section name title-cased, plus " Major" for `+`, plus " Minor" for `-` only in Open, Standard, Classic, Revolver. Title page: the first non-footer line is the report title, the next the match name, the next an ISO date if it parses. Lines containing `https://shootnscoreit.com --` are footers. A line that is neither a section, a stage, a row nor a footer is a header row and is skipped. Validation: at least one stage and one competitor, and `abs(points / time - hf) <= 0.001` on every row with a time; else `NotAResultsReport`.
+Row grammar: `rank pct stage_points hf points time number. name SIGN division rest`. Split the tail at the last occurrence of ` +<Division>` or ` -<Division>` where `<Division>` is the current section's division name, case-insensitive; everything before is the name, the cell after is category/class/ICS (the category may be glued on as `-`: `-Pistol Caliber Carbine Optics- U`). Division display name: section name title-cased, plus " Major" for `+`, plus " Minor" for `-` only in Open, Standard, Classic, Revolver. Title page: the first non-footer line is the report title, the next the match name, the next an ISO date if it parses. Lines containing `https://shootnscoreit.com --` are footers. A line that is neither a section, a stage, a row nor a footer is a header row and is skipped. Validation: at least one stage and one competitor, and `abs(points / time - hf) <= 0.001` on every row with a time; else `NotAResultsReportError`.
 
 - [ ] **Step 1: Failing tests** on the fixtures:
   - `test_reads_match_stages_and_competitors`: name, date, stage count, stage names, `expected_rounds` (max 60 gives 12, 135 gives 27), competitor count.
@@ -107,7 +107,7 @@ Row grammar: `rank pct stage_points hf points time number. name SIGN division re
   - `test_zero_time_is_no_time`.
   - `test_competitor_missing_a_stage_has_fewer_results`.
   - `test_english_headers_parse_the_same` (report_en gives a report equal to report_sv).
-  - `test_other_text_is_refused` and `test_hit_factor_mismatch_is_refused`: `NotAResultsReport`.
+  - `test_other_text_is_refused` and `test_hit_factor_mismatch_is_refused`: `NotAResultsReportError`.
 - [ ] **Step 2:** Run, expect failures.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Run, pass. Also run the parser once on the owner's real PDF text from the scratchpad (not committed) and confirm 6 stages, 57 competitors, no competitor whose name ends in a company-less stray word from the next cell.
@@ -123,9 +123,9 @@ Row grammar: `rank pct stage_points hf points time number. name SIGN division re
 - Test: `tests/test_results_pdf_import_api.py`
 
 **Interfaces:**
-- Consumes: `parse_results_text`, `NotAResultsReport`.
-- Produces: `parse_results_pdf(data: bytes) -> ResultsReport` (`pypdf.PdfReader`, plain `extract_text()` per page, joined; any pypdf error or empty text raises `NotAResultsReport`). `pypdf` is imported inside the function so the slim import surface check stays green.
-- Produces: `POST /api/match/import/results-pdf`, multipart `file` (the `upload_event_logo` pattern), `response_model=ResultsReport`. Over 5 MB: 413. `NotAResultsReport`: 400 with detail `This is not a Results per stage and division PDF from Shoot'n Score It.`
+- Consumes: `parse_results_text`, `NotAResultsReportError`.
+- Produces: `parse_results_pdf(data: bytes) -> ResultsReport` (`pypdf.PdfReader`, plain `extract_text()` per page, joined; any pypdf error or empty text raises `NotAResultsReportError`). `pypdf` is imported inside the function so the slim import surface check stays green.
+- Produces: `POST /api/match/import/results-pdf`, multipart `file` (the `upload_event_logo` pattern), `response_model=ResultsReport`. Over 5 MB: 413. `NotAResultsReportError`: 400 with detail `This is not a Results per stage and division PDF from Shoot'n Score It.`
 
 - [ ] **Step 1: Failing tests.** A helper in the test builds a PDF from `report_sv.txt` (Playwright `page.pdf()` of a `<pre>` per page; mark `integration` if the suite's Playwright tests are) and:
   - `test_pdf_round_trip`: route returns the same report `parse_results_text` gives.

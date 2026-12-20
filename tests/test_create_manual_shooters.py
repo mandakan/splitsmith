@@ -32,7 +32,13 @@ def _projects(root: Path) -> dict[str, MatchProject]:
 
 
 def _result(n: int, time: float | None, points: float, hf: float, pct: float) -> dict[str, object]:
-    return {"stage_number": n, "time_seconds": time, "stage_points": points, "hit_factor": hf, "stage_pct": pct}
+    return {
+        "stage_number": n,
+        "time_seconds": time,
+        "stage_points": points,
+        "hit_factor": hf,
+        "stage_pct": pct,
+    }
 
 
 def test_two_shooters_with_results(tmp_path: Path) -> None:
@@ -60,7 +66,11 @@ def test_two_shooters_with_results(tmp_path: Path) -> None:
     one = kim.stage(1)
     assert (one.time_seconds, one.time_seconds_manual) == (10.70, True)
     assert one.scorecard is not None
-    assert (one.scorecard.stage_points, one.scorecard.hit_factor, one.scorecard.stage_pct) == (56, 5.2336, 100.0)
+    assert (one.scorecard.stage_points, one.scorecard.hit_factor, one.scorecard.stage_pct) == (
+        56,
+        5.2336,
+        100.0,
+    )
     assert sorted(one.scorecard.manual) == ["hit_factor", "stage_pct", "stage_points"]
     assert kim.stage(2).time_seconds == 0.0 and kim.stage(2).scorecard is None
     assert kim.stage(3).time_seconds == 2.74
