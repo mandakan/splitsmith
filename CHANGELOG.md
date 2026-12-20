@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.90.0](https://github.com/mandakan/splitsmith/compare/v0.89.0...v0.90.0) (2026-12-20)
+
+
+### Features
+
+* **create:** folder picker, remembered folder and results PDF import on manual setup ([#1792](https://github.com/mandakan/splitsmith/issues/1792)) ([61987e4](https://github.com/mandakan/splitsmith/commit/61987e47f30606485fcc636cb9decfd3bc73cccf))
+* **hosted:** a desktop mirror runs no hosted compute but its audit audio ([#1777](https://github.com/mandakan/splitsmith/issues/1777)) ([dfd69c0](https://github.com/mandakan/splitsmith/commit/dfd69c0e31ac36492d2b8bbc98a6af491aa4c1ae))
+* **lab:** masked speech regions and the speech review stamp ([#1783](https://github.com/mandakan/splitsmith/issues/1783)) ([14e42b9](https://github.com/mandakan/splitsmith/commit/14e42b99b2d3bd4d0adf43b375a9f4e0ae5470b5))
+* **lab:** review a fixture's speech masks on its page ([#1784](https://github.com/mandakan/splitsmith/issues/1784)) ([a87bcec](https://github.com/mandakan/splitsmith/commit/a87bcec2e2503deb8259cb18bba456a622ea2a36))
+* **lab:** speech mask proposals for fixture audio ([#1782](https://github.com/mandakan/splitsmith/issues/1782)) ([d5a7413](https://github.com/mandakan/splitsmith/commit/d5a7413bf92c855df2427e89bcaf81e0cedf330d))
+* **overview:** show one notice at a time ([#1799](https://github.com/mandakan/splitsmith/issues/1799)) ([4ab19dc](https://github.com/mandakan/splitsmith/commit/4ab19dc8894b4a56f74362cf06570d38b0396ff6))
+* **ui:** copy pass, say less and say where to look ([#1798](https://github.com/mandakan/splitsmith/issues/1798)) ([be91d30](https://github.com/mandakan/splitsmith/commit/be91d307773874c315691f6326b950f992ada7a4))
+
+
+### Bug Fixes
+
+* **desktop:** let launch-check.sh's cleanup wait for the app tree ([#1774](https://github.com/mandakan/splitsmith/issues/1774)) ([b07558e](https://github.com/mandakan/splitsmith/commit/b07558e5c51759491a7adf8648a16ecdbff3f1af))
+
+
+### Documentation
+
+* **site:** name Windows in the install step ([#1776](https://github.com/mandakan/splitsmith/issues/1776)) ([6c4986c](https://github.com/mandakan/splitsmith/commit/6c4986ca54f9bbfa970015e20f21a9e1b4744aef))
+
+
+### Build / CI
+
+* **deps-dev:** bump vite from 6.4.4 to 6.4.5 in /src/splitsmith/ui_static ([#1786](https://github.com/mandakan/splitsmith/issues/1786)) ([64a62b3](https://github.com/mandakan/splitsmith/commit/64a62b3c1fd142aa2b332fa1a3dd75f6f484d114))
+* **deps-dev:** bump vite from 8.3.5 to 8.3.7 in /desktop ([#1789](https://github.com/mandakan/splitsmith/issues/1789)) ([eb35698](https://github.com/mandakan/splitsmith/commit/eb3569849665c68dd770cd0b15da702ecd61161f))
+* **deps:** bump filelock from 3.29.0 to 4.2.1 ([#1722](https://github.com/mandakan/splitsmith/issues/1722)) ([02ff82e](https://github.com/mandakan/splitsmith/commit/02ff82e183033658506996be6bd9cf22f6629288))
+* **deps:** bump filelock from 4.2.1 to 4.3.0 ([#1788](https://github.com/mandakan/splitsmith/issues/1788)) ([0e86ff3](https://github.com/mandakan/splitsmith/commit/0e86ff3769e8359230173f0911ce9396a941c022))
+* **deps:** bump msgpack from 1.2.1 to 1.2.3 ([#1769](https://github.com/mandakan/splitsmith/issues/1769)) ([c637dad](https://github.com/mandakan/splitsmith/commit/c637dad8cd81a61ef451fe29142c69581ac10672))
+* **deps:** bump setuptools from 83.0.0 to 84.1.0 ([#1721](https://github.com/mandakan/splitsmith/issues/1721)) ([48606e2](https://github.com/mandakan/splitsmith/commit/48606e2b4e799f263132623256297c37b21ccdb5))
+* **deps:** patch react-router, vite, cross-spawn, minimatch and tar ([#1791](https://github.com/mandakan/splitsmith/issues/1791)) ([6fa47c6](https://github.com/mandakan/splitsmith/commit/6fa47c6ea291899c9c7de04f514cfdb695194af7))
+* **deps:** patch undici and fast-uri in the root and desktop lockfiles ([#1785](https://github.com/mandakan/splitsmith/issues/1785)) ([7aa4877](https://github.com/mandakan/splitsmith/commit/7aa4877c9b0e8ca9421c9deb64f77be2a2215b50))
+
 ## [0.89.0](https://github.com/mandakan/splitsmith/compare/v0.88.0...v0.89.0) (2026-10-27)
 
 
