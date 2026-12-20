@@ -317,11 +317,11 @@ export function PrereqGate({
       : "Detect shots before audit";
   const body = running
     ? kind === "trim"
-      ? "Cropping the source to this stage and aligning to the buzzer. Audit unlocks once the trim cache lands."
-      : "Running the ensemble on the trimmed clip. Audit unlocks once the candidate shots are written."
+      ? "Audit opens when the trim is done."
+      : "Audit opens when the shots are in."
     : kind === "trim"
-      ? "Audit needs a trimmed clip aligned to the buzzer. Run trim to crop the source down to this stage, then come back here."
-      : "Audit reviews shots that detection has already proposed. Run detection on the trimmed clip to populate candidate shots, then come back here.";
+      ? "Trim crops the source to this stage and lines it up with the buzzer."
+      : "Audit reviews the shots detection finds.";
   const runLabel = running
     ? kind === "trim"
       ? `Trimming${pct != null ? ` ${pct}%` : "..."}`

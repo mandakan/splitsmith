@@ -84,7 +84,7 @@ export function Account() {
           // it, so this counter is what tells the user their input was
           // cut down to the server's cap.
           hint={`${name.length} / ${DISPLAY_NAME_MAX}`}
-          help="The name shown on comments you post on other people's shared stages. Leave it blank and your comments get a generated name instead - splitsmith never publishes your email address."
+          help="Shown on comments you post on other people's shared stages. Left blank, you get a generated name. Your email is never shown."
           error={error}
         >
           <input

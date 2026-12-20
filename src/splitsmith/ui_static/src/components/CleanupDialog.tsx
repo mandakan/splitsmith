@@ -293,10 +293,8 @@ export function CleanupDialog({
                 </>
               ) : (
                 <>
-                  Delete regenerable local files and their object-storage
-                  copies. Nothing here is required for splitsmith to keep
-                  working -- it can all be rebuilt from source, except where
-                  noted below.
+                  Delete local files that can be rebuilt from source, and
+                  their storage copies. Exceptions are noted below.
                 </>
               )}
             </CardDescription>

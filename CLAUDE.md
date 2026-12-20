@@ -331,6 +331,8 @@ Rules in `.claude/rules/`, loaded with the files they cover:
 - `audit-ui.md` -- Audit's layout and control row, the beep timeline, the
   spectrum filter and the tone offset.
 - `breakdown-ui.md` -- Breakdown and Coach, the timeline band.
+- `copy.md` -- every line a user reads: one or two short lines, never what
+  the screen already shows.
 
 **The SPA's wire types are generated.** `scripts/export_openapi.py` writes
 `ui_static/openapi.json` from the routes (`tests/test_openapi_export.py`

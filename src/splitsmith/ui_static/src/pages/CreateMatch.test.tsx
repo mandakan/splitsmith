@@ -102,7 +102,7 @@ describe("CreateMatch", () => {
     fireEvent.change(input, { target: { value: "bromma" } });
     fireEvent.keyDown(input, { key: "Enter", code: "Enter" });
     await waitFor(() => expect(screen.getByText("Scoreboard unavailable")).toBeInTheDocument());
-    fireEvent.click(screen.getByRole("button", { name: "using manual setup" }));
+    fireEvent.click(screen.getByRole("button", { name: "manual setup" }));
     expect(screen.getByRole("tab", { name: /manual setup/i })).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByPlaceholderText(/search matches/i)).toBeNull();
   });

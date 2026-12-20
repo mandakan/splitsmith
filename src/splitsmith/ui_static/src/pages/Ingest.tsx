@@ -1154,7 +1154,7 @@ function IngestInner({ slug }: { slug: string }) {
         <FolderPicker
           slug={slug}
           title="Add footage"
-          subtitle="Every video in this folder and its subfolders, or the files you pick, is matched to a shooter and stage for you to review"
+          subtitle="Videos here and in subfolders are matched to shooters and stages for you to review."
           initialPath={sortStartDir}
           folderLabel="Sort this folder"
           // The sort walks every subfolder: the folder holding each club
