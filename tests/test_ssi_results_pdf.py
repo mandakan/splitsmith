@@ -1,0 +1,90 @@
+"""The SSI "Results per stage and division" report parser. Names are invented."""
+
+from __future__ import annotations
+
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from splitsmith.ssi_results_pdf import NotAResultsReport, parse_results_text
+
+FIXTURES = Path(__file__).parent / "fixtures" / "ssi_results"
+SV = (FIXTURES / "report_sv.txt").read_text(encoding="utf-8")
+EN = (FIXTURES / "report_en.txt").read_text(encoding="utf-8")
+
+
+def _by_number(report, number: int):  # noqa: ANN001, ANN202
+    return next(c for c in report.competitors if c.number == number)
+
+
+def test_reads_match_stages_and_competitors() -> None:
+    report = parse_results_text(SV)
+    assert report.match_name == "Winter Cup 2026"
+    assert report.match_date == date(2026, 3, 1)
+    assert [(s.stage_number, s.stage_name, s.max_points, s.expected_rounds) for s in report.stages] == [
+        (1, "The Long One", 60.0, 12),
+        (2, "Papa- papa!!!", 135.0, 27),
+        (3, "Fast is fast…", 32.0, None),
+    ]
+    assert sorted(c.number for c in report.competitors) == [3, 7, 12, 21, 22]
+    first = _by_number(report, 7).results[0]
+    assert (first.stage_number, first.time_seconds, first.points, first.hit_factor, first.stage_pct) == (
+        1,
+        10.70,
+        56,
+        5.2336,
+        100.0,
+    )
+
+
+def test_power_factor_and_division_names() -> None:
+    report = parse_results_text(SV)
+    assert (_by_number(report, 12).division, _by_number(report, 12).power_factor) == ("Open Major", "major")
+    assert (_by_number(report, 7).division, _by_number(report, 7).power_factor) == ("Open Minor", "minor")
+    pcc = _by_number(report, 22)
+    assert (pcc.division, pcc.power_factor, pcc.category) == ("Pistol Caliber Carbine Optics", "minor", "SS")
+
+
+def test_multi_word_name_and_run_together_division() -> None:
+    comp = _by_number(parse_results_text(SV), 21)
+    assert comp.name == "Sam Holm Example Sports AB"
+    assert comp.category is None
+    assert comp.division == "Pistol Caliber Carbine Optics"
+
+
+def test_table_broken_across_pages_keeps_its_stage() -> None:
+    lind = _by_number(parse_results_text(SV), 12)
+    assert [r.stage_number for r in lind.results] == [1, 2, 3]
+    assert lind.results[1].time_seconds == 13.09
+
+
+def test_zero_time_is_no_time() -> None:
+    ek = _by_number(parse_results_text(SV), 3)
+    assert ek.results[1].stage_number == 2
+    assert ek.results[1].time_seconds is None
+
+
+def test_competitor_missing_a_stage_has_fewer_results() -> None:
+    assert [r.stage_number for r in _by_number(parse_results_text(SV), 3).results] == [1, 2]
+
+
+def test_same_name_twice_is_two_competitors() -> None:
+    report = parse_results_text(SV)
+    assert [c.number for c in report.competitors if c.name == "Kim Berg"] == [7, 22]
+
+
+def test_english_headers_parse_the_same() -> None:
+    assert parse_results_text(EN) == parse_results_text(SV)
+
+
+def test_other_text_is_refused() -> None:
+    with pytest.raises(NotAResultsReport):
+        parse_results_text("Squad list\nWinter Cup 2026\n1 Kim Berg\n")
+    with pytest.raises(NotAResultsReport):
+        parse_results_text("")
+
+
+def test_hit_factor_mismatch_is_refused() -> None:
+    with pytest.raises(NotAResultsReport):
+        parse_results_text(SV.replace("5.2336 56 10.70", "9.9999 56 10.70"))
