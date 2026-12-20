@@ -935,7 +935,7 @@ function CoverageDialog({
               <code className="rounded border border-rule bg-surface-3 px-1 py-0.5 font-mono text-xs text-ink-2">
                 {filename}
               </code>{" "}
-              cover? Removing a stage drops its video and trim. Adding one
+              cover? Removing a stage drops its video entry and trim. Adding one
               finds its beep.
             </p>
           </div>
