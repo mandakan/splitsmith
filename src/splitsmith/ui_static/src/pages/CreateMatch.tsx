@@ -54,6 +54,7 @@ import {
   type ScoreboardMatchRef,
 } from "@/lib/api";
 import { orderCompetitors, ownNumbers, stagesFromReport, toShooters } from "@/lib/resultsImport";
+import { createBlocker } from "@/lib/createBlocker";
 import { useDeploymentMode } from "@/lib/features";
 import { cn } from "@/lib/utils";
 
@@ -248,7 +249,7 @@ function ScoreboardVariant({
   // roster load: all open when the roster is small (<=40), all collapsed
   // otherwise so the operator scans group headers first.
   const [openDivisions, setOpenDivisions] = useState<Record<string, boolean>>({});
-  const [folder, setFolder] = useState<ProjectFolderValue>({ projectFolder: null, valid: hostedMode });
+  const [folder, setFolder] = useState<ProjectFolderValue>({ projectFolder: null, valid: hostedMode, problem: null });
   // Hosted has no folder block; the mode can arrive after the first render.
   const folderOk = hostedMode || folder.valid;
   const step2Ref = useRef<HTMLDivElement | null>(null);
@@ -398,6 +399,14 @@ function ScoreboardVariant({
     }
     return Array.from(groups.entries());
   }, [filteredCompetitors]);
+
+  const blocker = createBlocker({
+    name: selected?.name ?? "",
+    // The stages come with the scoreboard match; there are none to add here.
+    stageCount: 1,
+    shooterCount: checked.size,
+    folderProblem: folderOk ? null : folder.problem,
+  });
 
   const canCreate =
     !!selected &&
@@ -732,6 +741,7 @@ function ScoreboardVariant({
 
           <FooterActions
             onCancel={() => navigate("/pick", { replace: true })}
+            blocker={creating || !matchData ? null : blocker}
             primary={
               <Button
                 type="button"
@@ -866,7 +876,7 @@ function ManualVariant({
   const today = new Date().toISOString().slice(0, 10);
   const [name, setName] = useState("");
   const [matchDate, setMatchDate] = useState(today);
-  const [folder, setFolder] = useState<ProjectFolderValue>({ projectFolder: null, valid: hostedMode });
+  const [folder, setFolder] = useState<ProjectFolderValue>({ projectFolder: null, valid: hostedMode, problem: null });
   const [stages, setStages] = useState<CreateMatchStageDraft[]>([FIRST_STAGE]);
   // An imported results report: its competitors are picked by number.
   const [report, setReport] = useState<ResultsReport | null>(null);
@@ -903,6 +913,12 @@ function ManualVariant({
   const listed = useMemo(() => (report ? orderCompetitors(report, ownName) : []), [report, ownName]);
   const typedNamed = typed.filter((t) => t.name.trim());
   const shooterCount = picked.size + typedNamed.length;
+  const blocker = createBlocker({
+    name,
+    stageCount: stages.length,
+    shooterCount,
+    folderProblem: folderOk ? null : folder.problem,
+  });
 
   function updateStage(index: number, patch: Partial<CreateMatchStageDraft>) {
     setStages((prev) => prev.map((s, i) => (i === index ? { ...s, ...patch } : s)));
@@ -1169,6 +1185,7 @@ function ManualVariant({
 
       <FooterActions
         onCancel={() => navigate("/pick", { replace: true })}
+        blocker={creating ? null : blocker}
         primary={
           <Button
             type="button"
@@ -1310,9 +1327,12 @@ function Select({
 
 function FooterActions({
   onCancel,
+  blocker,
   primary,
 }: {
   onCancel: () => void;
+  /** Why the primary action is disabled. */
+  blocker: string | null;
   primary: React.ReactNode;
 }) {
   return (
@@ -1320,7 +1340,14 @@ function FooterActions({
       <Button type="button" variant="ghost" onClick={onCancel}>
         Cancel
       </Button>
-      <div className="flex gap-2.5">{primary}</div>
+      <div className="flex min-w-0 items-center gap-3.5">
+        {blocker && (
+          <p role="status" className="text-right text-[0.8125rem] text-ink-2">
+            {blocker}
+          </p>
+        )}
+        <div className="shrink-0">{primary}</div>
+      </div>
     </div>
   );
 }

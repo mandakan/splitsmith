@@ -244,4 +244,17 @@ describe("CreateMatch", () => {
       expect((screen.getAllByRole("checkbox") as HTMLInputElement[]).map((b) => b.checked)).toEqual([true, false, false]),
     );
   });
+
+  it("says why Create is disabled when no shooter is ticked", async () => {
+    vi.mocked(api.importResultsPdf).mockResolvedValue(REPORT);
+    renderPage();
+    fireEvent.click(screen.getByRole("tab", { name: /manual setup/i }));
+    pickPdf();
+    await screen.findByDisplayValue("Winter Cup 2026");
+    expect(screen.getByRole("button", { name: /create match/i })).toBeDisabled();
+    expect(await screen.findByText("Pick at least one shooter.")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("checkbox")[0]);
+    await waitFor(() => expect(screen.getByRole("button", { name: /create match/i })).toBeEnabled());
+    expect(screen.queryByText("Pick at least one shooter.")).toBeNull();
+  });
 });

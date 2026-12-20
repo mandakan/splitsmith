@@ -1,6 +1,12 @@
 {
   "entries": [
     {
+      "id": "create-says-why",
+      "date": "2026-12-20",
+      "title": "New match says what is missing",
+      "body": "When Create match is greyed out, the line beside it names what is left to do. A folder name is only taken if that match is in the same parent folder."
+    },
+    {
       "id": "overview-settings-sheet",
       "date": "2026-12-20",
       "title": "Sync and audio model under Settings",
