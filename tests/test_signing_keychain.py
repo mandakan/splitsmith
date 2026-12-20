@@ -65,6 +65,7 @@ def _run(
         env={**base, **env},
         capture_output=True,
         text=True,
+        encoding="utf-8",
     )
     return result, log.read_text(encoding="utf-8")
 

@@ -10,8 +10,9 @@
 # (its branch, its local edits) never reaches a shipped DMG. Signing stays
 # local by design (spec 2026-09-20): the Developer ID identity comes from
 # splitsmith's own keychain (signing-keychain.sh), notarization from
-# APPLE_API_KEY (path to the .p8), APPLE_API_KEY_ID and APPLE_API_ISSUER, read from the environment or,
-# when unset, from $SPLITSMITH_DESKTOP_RELEASE_ENV
+# APPLE_API_KEY (path to the .p8), APPLE_API_KEY_ID and APPLE_API_ISSUER,
+# read from the environment or, when unset, from
+# $SPLITSMITH_DESKTOP_RELEASE_ENV
 # (default ~/.appstoreconnect/splitsmith-desktop.env).
 #
 # The update feed (functions/desktop/latest.json.js) announces a release
