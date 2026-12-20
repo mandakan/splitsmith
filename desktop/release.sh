@@ -9,8 +9,8 @@
 # The build runs from a throwaway worktree at the tag, so the working copy
 # (its branch, its local edits) never reaches a shipped DMG. Signing stays
 # local by design (spec 2026-09-20): the Developer ID identity comes from
-# the login keychain, notarization from APPLE_API_KEY (path to the .p8),
-# APPLE_API_KEY_ID and APPLE_API_ISSUER, read from the environment or,
+# splitsmith's own keychain (signing-keychain.sh), notarization from
+# APPLE_API_KEY (path to the .p8), APPLE_API_KEY_ID and APPLE_API_ISSUER, read from the environment or,
 # when unset, from $SPLITSMITH_DESKTOP_RELEASE_ENV
 # (default ~/.appstoreconnect/splitsmith-desktop.env).
 #
@@ -49,10 +49,11 @@ for var in APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER; do
   [ -n "${!var:-}" ] || die "$var is not set (export it or put it in $env_file)"
 done
 [ -f "$APPLE_API_KEY" ] || die "APPLE_API_KEY points at a missing file: $APPLE_API_KEY"
-security find-identity -v -p codesigning | grep -q "Developer ID Application" \
-  || die "no Developer ID Application identity in the keychain"
 [ "${CSC_IDENTITY_AUTO_DISCOVERY:-true}" != "false" ] \
   || die "CSC_IDENTITY_AUTO_DISCOVERY=false would publish an unsigned build"
+# shellcheck source=signing-keychain.sh
+. "$HERE/signing-keychain.sh"
+prepare_signing_keychain || die "signing is not ready (see above)"
 
 if [ -z "$tag" ]; then
   tag="$(gh release list --limit 50 --exclude-drafts --exclude-pre-releases \
