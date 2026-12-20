@@ -1932,8 +1932,7 @@ export function Audit({ fixture = null }: { fixture?: FixtureTarget | null } = {
       <div className="px-4 py-4 md:px-7">
         <PageHeader title="Audit" />
         <p className="max-w-[52ch] text-md text-muted">
-          Nothing to audit yet. Assign a primary video to at least one stage on the Footage page; Audit works on a
-          stage's primary audio.
+          Nothing to audit yet. Set a primary video for a stage on the Footage page.
         </p>
       </div>
     );

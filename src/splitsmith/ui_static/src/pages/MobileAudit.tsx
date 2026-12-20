@@ -1010,7 +1010,7 @@ export function MobileAudit({ fixture = null }: { fixture?: FixtureTarget | null
 
           {auditError != null ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-              <p className="text-sm text-muted">Could not load the audit - retry ({auditError})</p>
+              <p className="text-sm text-muted">Could not load the audit ({auditError}).</p>
               <button
                 type="button"
                 onClick={() => setReloadToken((n) => n + 1)}
@@ -1025,7 +1025,7 @@ export function MobileAudit({ fixture = null }: { fixture?: FixtureTarget | null
             </div>
           ) : audit === null ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-              <p className="text-sm text-muted">Nothing to audit yet - run shot detection first</p>
+              <p className="text-sm text-muted">Nothing to audit yet. Run shot detection first.</p>
               {desktopMirror && !(stageCommand && isActiveCommand(stageCommand)) ? (
                 <Button type="button" className="min-h-11" onClick={() => setConfirmRedetect(true)}>
                   Detect on desktop

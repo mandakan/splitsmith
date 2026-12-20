@@ -302,8 +302,8 @@ function TakeOverviewInner({ slug, filename }: { slug: string; filename: string 
           <p className="max-w-[44rem] text-sm text-muted">
             One recording, {stages.length}{" "}
             {stages.length === 1 ? "stage" : "stages"}. Check that each
-            stage's beep search window sits over the right part of the file
-            {canEditWindows ? " - drag a window's edges and re-run detection when it doesn't." : "."}
+            stage's beep window sits over its part of the file.
+            {canEditWindows ? " If one is off, drag its edges and re-run detection." : ""}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-3 font-mono text-[0.6875rem] uppercase tracking-[0.06em] text-subtle tabular-nums">
             {duration > 0 && <span>{formatClock(duration)} total</span>}
@@ -401,15 +401,14 @@ function TakeOverviewInner({ slug, filename }: { slug: string; filename: string 
         ) : peaksState.kind === "pending" && peaksState.activeJob ? (
           <WaveformNotice role="status">
             <Loader2 aria-hidden className="size-4 animate-spin text-beep" />
-            The waveform is being generated on the worker - detection is
-            running. This page refreshes on its own.
+            Detection is running and builds the waveform. This page
+            updates on its own.
           </WaveformNotice>
         ) : peaksState.kind === "pending" ? (
           <WaveformNotice>
             <AlertTriangle aria-hidden className="size-4 text-live" />
             <span>
-              No waveform yet and no detection job is running. Run detection
-              to generate it.
+              No waveform yet. Run detection to build it.
             </span>
             <Button
               type="button"
@@ -446,8 +445,7 @@ function TakeOverviewInner({ slug, filename }: { slug: string; filename: string 
         )}
         {overview != null && stages.length === 0 && (
           <div className="rounded-xl border border-dashed border-rule-strong bg-surface-2/40 px-4 py-6 text-center text-sm text-muted">
-            No stage videos are registered for this take yet - use Edit
-            coverage to declare which stages it covers.
+            No stages on this take yet. Use Edit coverage to add them.
           </div>
         )}
         {stages.map((s) => (
@@ -937,9 +935,8 @@ function CoverageDialog({
               <code className="rounded border border-rule bg-surface-3 px-1 py-0.5 font-mono text-xs text-ink-2">
                 {filename}
               </code>{" "}
-              cover? Removing a stage deletes its video entry for this take
-              and invalidates its trim cache; adding one queues beep
-              detection.
+              cover? Removing a stage drops its video entry and trim. Adding one
+              finds its beep.
             </p>
           </div>
           <CoverageSelect stages={stages} value={draft} onChange={setDraft} />

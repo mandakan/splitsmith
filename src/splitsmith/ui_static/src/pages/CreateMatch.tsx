@@ -134,10 +134,8 @@ export function CreateMatch() {
             Create a match
           </h1>
           <p className="max-w-[40rem] text-[0.9375rem] text-muted">
-            Import from{" "}
-            <span className="font-mono text-ink-2">scoreboard.urdr.dev</span>{" "}
-            to auto-fill stages and shooters, or build it manually for
-            matches without scoreboard data.
+            Scoreboard matches bring their stages and shooters. Manual setup is
+            for the rest.
           </p>
         </div>
 
@@ -453,7 +451,7 @@ function ScoreboardVariant({
       {/* Step 1: locate */}
       <Section eyebrow="01 Locate match" title="Find the match on scoreboard.urdr.dev">
         <p className="-mt-1 mb-4 max-w-xl text-[0.8125rem] text-muted">
-          Search by name, club, or date. Level II+ matches shown by default.
+          Search by name, club or date. Level II and up by default.
         </p>
 
         <label
@@ -481,15 +479,14 @@ function ScoreboardVariant({
               Scoreboard unavailable
             </div>
             <p className="text-[0.8125rem] text-muted">
-              The scoreboard isn't reachable right now: check your
-              network, or your SPLITSMITH_SSI_TOKEN if you set one. You
-              can still create the match by{" "}
+              Check your network, or SPLITSMITH_SSI_TOKEN if you set one.
+              Or use{" "}
               <button
                 type="button"
                 onClick={onSwitchToManual}
                 className="font-mono text-led hover:text-led-soft"
               >
-                using manual setup
+                manual setup
               </button>
               .
             </p>
@@ -542,8 +539,7 @@ function ScoreboardVariant({
             title={`Add shooters from ${selected.name}`}
           >
             <p className="-mt-1 mb-4 max-w-2xl text-[0.8125rem] text-muted">
-              Pick every shooter to include in this match. Stage times are
-              fetched for each selected shooter on create.
+              Tick everyone you filmed. Their stage times come with them.
             </p>
 
             <label className="flex min-h-10 items-center gap-2.5 rounded-lg border border-rule bg-surface-3 px-3.5 py-2 transition-colors focus-within:border-led focus-within:bg-bg-glow focus-within:shadow-[0_0_0_3px_var(--color-led-tint)]">
@@ -709,10 +705,6 @@ function ScoreboardVariant({
 
           {!hostedMode && (
             <Section eyebrow="03 Project folder" title="Where to save this match">
-              <p className="-mt-1 mb-4 max-w-2xl text-[0.8125rem] text-muted">
-                The match folder is created inside the parent folder. Its name follows the match name; edit it
-                if you want another.
-              </p>
               <ProjectFolderField hostedMode={hostedMode} matchName={selected.name} onChange={setFolder} />
             </Section>
           )}
@@ -727,8 +719,7 @@ function ScoreboardVariant({
                   <>
                     Ready to create &middot;{" "}
                     <b className="font-bold text-done">{checked.size}</b>{" "}
-                    shooter{checked.size === 1 ? "" : "s"} &middot; stage times will
-                    be fetched for each
+                    shooter{checked.size === 1 ? "" : "s"}
                   </>
                 ) : (
                   <span className="text-muted">
@@ -1015,7 +1006,7 @@ function ManualVariant({
   const stageGrid = { gridTemplateColumns: "48px 1fr 130px 36px" };
   return (
     <div className="overflow-hidden rounded-2xl border border-rule-strong bg-gradient-to-b from-surface to-surface-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.03),0_24px_48px_-24px_rgba(0,0,0,0.7)]">
-      <Section eyebrow="01 Match details" title="Match details">
+      <Section eyebrow="01 Match details" title="Name and date">
         <div className="-mt-1 mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-rule bg-surface-3 px-4 py-3">
           <Button type="button" onClick={() => fileRef.current?.click()} disabled={importing}>
             <FileUp />
@@ -1023,8 +1014,8 @@ function ManualVariant({
           </Button>
           <p className="min-w-0 flex-1 text-[0.8125rem] text-muted">
             {report
-              ? `Read ${report.stages.length} stages and ${report.competitors.length} shooters from the PDF. Check them below.`
-              : "The Results per stage and division PDF from Shoot'n Score It fills in the match, its stages and its shooters. Or fill in by hand."}
+              ? `Read ${report.stages.length} stages and ${report.competitors.length} shooters. Check them below.`
+              : "The Results per stage and division PDF from Shoot'n Score It fills in everything below."}
           </p>
           <input
             ref={fileRef}
@@ -1042,7 +1033,7 @@ function ManualVariant({
         </div>
         <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
           <FormField label="Match name" required>
-            <TextInput value={name} onChange={setName} placeholder="Bromma club practice - draw drills" />
+            <TextInput value={name} onChange={setName} placeholder="Bromma club night, draw drills" />
           </FormField>
           <FormField label="Date" required>
             <TextInput value={matchDate} onChange={setMatchDate} type="date" mono />
@@ -1050,11 +1041,11 @@ function ManualVariant({
         </div>
       </Section>
 
-      <Section eyebrow="02 Stages" title="Stages">
+      <Section eyebrow="02 Stages" title="One row per stage">
         <p className="-mt-1 mb-4 text-[0.8125rem] text-muted">
           {report
-            ? "Expected shots are worked out from each stage's maximum points. Correct any that are off."
-            : "Add a row per stage. Expected shots feed the stage-aware detector; the name is what shows up everywhere downstream."}
+            ? "Expected shots come from each stage's maximum points. Fix any that are off."
+            : "Expected shots guide shot detection."}
         </p>
 
         <div className="overflow-hidden rounded-xl border border-rule bg-bg-glow">
@@ -1125,8 +1116,8 @@ function ManualVariant({
       <Section eyebrow="03 Shooters" title={report ? "Pick the shooters" : "Add a shooter"}>
         <p className="-mt-1 mb-4 text-[0.8125rem] text-muted">
           {report
-            ? "Tick everyone you have footage of. Their stage times and scores come along. More can be added later."
-            : "A match needs at least one shooter to start. More can be added from the shooters page later."}
+            ? "Tick everyone you filmed. Their stage times and scores come with them."
+            : "Add more later on the Footage page."}
         </p>
         {report && <ImportedShooterList competitors={listed} picked={picked} onToggle={togglePicked} />}
         <div className={cn("flex flex-col gap-3", report && typed.length > 0 && "mt-4")}>
