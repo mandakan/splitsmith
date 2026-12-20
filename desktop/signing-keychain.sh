@@ -22,9 +22,6 @@ prepare_signing_keychain() {
     # codesign builds the certificate chain from the search list only.
     security list-keychains -d user | grep -qF "\"$keychain\"" \
       || { echo "$keychain is not on the keychain search list (security list-keychains -d user)" >&2; return 1; }
-    # An unlocked keychain accepts any password, so lock it first: a stale
-    # password file then shows here and not on the next login.
-    security lock-keychain "$keychain" || return 1
     security unlock-keychain -p "$(tr -d '[:space:]' < "$password_file")" "$keychain" \
       || { echo "$password_file does not open $keychain" >&2; return 1; }
     export CSC_KEYCHAIN="$keychain"

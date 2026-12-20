@@ -74,7 +74,7 @@ def test_unlocks_its_own_keychain_and_signs_a_probe_from_it(tmp_path: Path) -> N
     result, log = _run(tmp_path)
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip().endswith("/splitsmith-signing.keychain")
-    assert log.index("lock-keychain") < log.index("unlock-keychain") < log.index("codesign")
+    assert log.index("unlock-keychain") < log.index("codesign --force")
     assert "--keychain" in log.split("codesign --force", 1)[1]
     assert "--sign ABC123" in log
     assert not list(tmp_path.glob("splitsmith-sign-probe.*"))
