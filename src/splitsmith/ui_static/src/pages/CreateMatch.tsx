@@ -251,6 +251,8 @@ function ScoreboardVariant({
   // otherwise so the operator scans group headers first.
   const [openDivisions, setOpenDivisions] = useState<Record<string, boolean>>({});
   const [folder, setFolder] = useState<ProjectFolderValue>({ projectFolder: null, valid: hostedMode });
+  // Hosted has no folder block; the mode can arrive after the first render.
+  const folderOk = hostedMode || folder.valid;
   const step2Ref = useRef<HTMLDivElement | null>(null);
 
   // Scroll step 2 into view when the user picks a match (the detail
@@ -403,7 +405,7 @@ function ScoreboardVariant({
     !!selected &&
     !!matchData &&
     checked.size > 0 &&
-    folder.valid &&
+    folderOk &&
     !creating;
 
   async function create() {
@@ -428,7 +430,7 @@ function ScoreboardVariant({
       const health = await api.createMatchFromScoreboard({
         // Hosted mode: server picks the path; the SPA doesn't have a
         // useful host filesystem to point at. See #425.
-        project_folder: folder.projectFolder,
+        project_folder: hostedMode ? null : folder.projectFolder,
         name: selected.name,
         match_id: selected.id,
         content_type: selected.content_type,
@@ -883,6 +885,10 @@ function ManualVariant({
   const [importing, setImporting] = useState(false);
   const [creating, setCreating] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  // Hosted has no folder block; the mode can arrive after the first render.
+  const folderOk = hostedMode || folder.valid;
+  // Whether the user has ticked or unticked anyone since the import.
+  const pickedByHand = useRef(false);
 
   // The saved scoreboard name, so the user's own row leads the imported
   // list ticked. Best effort: without it nobody is preselected.
@@ -946,7 +952,7 @@ function ManualVariant({
       setName(next.match_name);
       if (next.match_date) setMatchDate(next.match_date);
       setStages(stagesFromReport(next));
-      setPicked(new Set(ownNumbers(next, ownName)));
+      pickedByHand.current = false;
       setTyped((prev) => prev.filter((t) => t.name.trim()));
     } catch (e) {
       onError(apiErrorText(e, "Could not read that file."));
@@ -955,7 +961,14 @@ function ManualVariant({
     }
   }
 
+  // The saved name can arrive after the import: tick the user's rows then,
+  // unless they have already chosen for themselves.
+  useEffect(() => {
+    if (report && !pickedByHand.current) setPicked(new Set(ownNumbers(report, ownName)));
+  }, [report, ownName]);
+
   function togglePicked(number: number) {
+    pickedByHand.current = true;
     setPicked((prev) => {
       const next = new Set(prev);
       if (next.has(number)) next.delete(number);
@@ -965,14 +978,14 @@ function ManualVariant({
   }
 
   async function submit() {
-    if (!name.trim() || shooterCount === 0 || stages.length === 0 || !folder.valid) return;
+    if (!name.trim() || shooterCount === 0 || stages.length === 0 || !folderOk) return;
     setCreating(true);
     onError(null);
     try {
       const health = await api.createMatchManual({
         name: name.trim(),
         // Hosted mode: server picks the path; see #425.
-        project_folder: folder.projectFolder,
+        project_folder: hostedMode ? null : folder.projectFolder,
         match_date: matchDate || null,
         stages: stages.map((s) => ({
           stage_number: s.stage_number,
@@ -1170,7 +1183,7 @@ function ManualVariant({
             type="button"
             variant="primary"
             onClick={() => void submit()}
-            disabled={creating || !name.trim() || !folder.valid || shooterCount === 0 || stages.length === 0}
+            disabled={creating || !name.trim() || !folderOk || shooterCount === 0 || stages.length === 0}
           >
             <span>{creating ? "Creating..." : "Create match"}</span>
             <ArrowRight className="size-3.5" />

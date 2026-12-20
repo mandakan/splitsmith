@@ -73,16 +73,24 @@ def _split_tail(tail: str, section: str) -> tuple[str, str, str, str | None] | N
     cut at the section's own division name, which follows a ``+`` (major)
     or ``-`` (minor)."""
     low, needle = tail.lower(), section.lower()
-    at = max(low.rfind(f" +{needle}"), low.rfind(f" -{needle}"))
-    if at <= 0:
-        return None
+    # The name or the ICS alias after the cells can hold the same text, so
+    # take the rightmost cut that still leaves the category and class cells
+    # (and maybe an alias) behind it.
+    at = len(low)
+    while True:
+        at = max(low.rfind(f" +{needle}", 0, at), low.rfind(f" -{needle}", 0, at))
+        if at <= 0:
+            return None
+        rest = tail[at + 2 + len(section) :]
+        cells = rest.split()
+        # A long division name runs into the category cell ("...Optics- U",
+        # "...OpticsS U"), so the cells are counted, not the spacing.
+        if 2 <= len(cells) <= 3:
+            break
     name = tail[:at].strip()
     sign = tail[at + 1]
     division = tail[at + 2 : at + 2 + len(section)]
-    rest = tail[at + 2 + len(section) :]
-    # A long division name runs into the category cell ("...Optics- U").
-    first = rest.split()[0] if rest.split() else "-"
-    category = None if first.startswith("-") else first
+    category = None if cells[0].startswith("-") else cells[0]
     return name, sign, division, category
 
 
@@ -125,7 +133,8 @@ def parse_results_text(text: str) -> ResultsReport:
         name, sign, division, category = cut
         number, points = int(m["number"]), int(m["points"])
         seconds, hf, pct = float(m["time"]), float(m["hf"]), float(m["pct"])
-        if seconds > 0 and abs(points / seconds - hf) > _HF_TOLERANCE:
+        # A hit factor of zero is a floored one: points can be negative there.
+        if seconds > 0 and hf > 0 and abs(points / seconds - hf) > _HF_TOLERANCE:
             raise NotAResultsReportError(f"hit factor does not match points and time: {line!r}")
         if pct == 100.0 and stages[stage].max_points is None and float(m["stage_points"]) > 0:
             top = float(m["stage_points"])

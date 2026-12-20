@@ -62,6 +62,19 @@ describe("results import", () => {
     ]);
   });
 
+  it("sends nothing for a stage not shot (no time, no points)", () => {
+    const report: ResultsReport = {
+      ...REPORT,
+      competitors: [
+        {
+          ...REPORT.competitors[1],
+          results: [result(1, 10.7), { stage_number: 2, time_seconds: null, points: 0, hit_factor: 0, stage_pct: 0 }],
+        },
+      ],
+    };
+    expect(toShooters(report, new Set([7]), [1, 2])[0].results?.map((r) => r.stage_number)).toEqual([1]);
+  });
+
   it("drops results for a stage the form no longer has", () => {
     expect(toShooters(REPORT, new Set([7]), [1])[0].results?.map((r) => r.stage_number)).toEqual([1]);
   });

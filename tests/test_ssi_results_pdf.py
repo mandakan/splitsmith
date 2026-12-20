@@ -88,3 +88,32 @@ def test_other_text_is_refused() -> None:
 def test_hit_factor_mismatch_is_refused() -> None:
     with pytest.raises(NotAResultsReportError):
         parse_results_text(SV.replace("5.2336 56 10.70", "9.9999 56 10.70"))
+
+
+def test_alias_that_looks_like_the_division_does_not_move_the_cut() -> None:
+    text = SV.replace("7. Kim Berg -Open - U kimb", "7. Kim Berg -Open - U +opener")
+    kim = _by_number(parse_results_text(text), 7)
+    assert (kim.name, kim.division, kim.power_factor, kim.category) == (
+        "Kim Berg",
+        "Open Minor",
+        "minor",
+        None,
+    )
+
+
+def test_name_containing_the_division_word() -> None:
+    text = SV.replace("12. Alex Lind +Open", "12. Alex -Open Lind +Open")
+    lind = _by_number(parse_results_text(text), 12)
+    assert (lind.name, lind.division) == ("Alex -Open Lind", "Open Major")
+
+
+def test_zero_hit_factor_row_with_negative_points_is_accepted() -> None:
+    text = SV.replace(
+        "3 35.58 21.3473 1.8621 27 14.50 3. Robin Ek", "3 0.00 0.0000 0.0000 -10 14.50 3. Robin Ek"
+    )
+    assert _by_number(parse_results_text(text), 3).results[0].points == -10
+
+
+def test_category_run_into_a_long_division_name() -> None:
+    text = SV.replace("-Pistol Caliber Carbine Optics SS U kb2", "-Pistol Caliber Carbine OpticsS U kb2")
+    assert _by_number(parse_results_text(text), 22).category == "S"

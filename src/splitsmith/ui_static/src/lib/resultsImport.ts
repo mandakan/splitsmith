@@ -56,7 +56,8 @@ export function toShooters(
       division: c.division,
       power_factor: c.power_factor,
       results: c.results
-        .filter((r) => kept.has(r.stage_number))
+        // No time and no points is a stage not shot: nothing to enter.
+        .filter((r) => kept.has(r.stage_number) && !(r.time_seconds == null && r.points === 0))
         .map((r) => ({
           stage_number: r.stage_number,
           time_seconds: r.time_seconds ?? null,

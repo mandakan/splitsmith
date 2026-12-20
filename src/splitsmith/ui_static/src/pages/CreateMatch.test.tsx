@@ -176,8 +176,13 @@ describe("CreateMatch", () => {
     expect(screen.getByDisplayValue("The Long One")).toBeInTheDocument();
     expect(screen.getByDisplayValue("Odd One")).toBeInTheDocument();
     // Both competitors named like the user are listed and ticked; the third is not.
-    const boxes = screen.getAllByRole("checkbox") as HTMLInputElement[];
-    expect(boxes.map((b) => b.checked)).toEqual([true, true, false]);
+    await waitFor(() =>
+      expect((screen.getAllByRole("checkbox") as HTMLInputElement[]).map((b) => b.checked)).toEqual([
+        true,
+        true,
+        false,
+      ]),
+    );
     expect(screen.getByText("Optics")).toBeInTheDocument();
     await screen.findByText("/data/matches/winter-cup-2026/");
     await clickCreate();
@@ -219,5 +224,24 @@ describe("CreateMatch", () => {
     expect(api.importResultsPdf).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Replace" }));
     expect(await screen.findByDisplayValue("Winter Cup 2026")).toBeInTheDocument();
+  });
+
+  it("ticks the user's row when the saved name arrives after the import", async () => {
+    let settle: (v: unknown) => void = () => {};
+    vi.mocked(api.getScoreboardIdentity).mockReturnValue(
+      new Promise((resolve) => {
+        settle = resolve;
+      }) as never,
+    );
+    vi.mocked(api.importResultsPdf).mockResolvedValue(REPORT);
+    renderPage();
+    fireEvent.click(screen.getByRole("tab", { name: /manual setup/i }));
+    pickPdf();
+    await screen.findByDisplayValue("Winter Cup 2026");
+    expect((screen.getAllByRole("checkbox") as HTMLInputElement[]).some((b) => b.checked)).toBe(false);
+    settle({ shooter_id: 1, display_name: "Alex Lind", division: null, club: null, base_url: null });
+    await waitFor(() =>
+      expect((screen.getAllByRole("checkbox") as HTMLInputElement[]).map((b) => b.checked)).toEqual([true, false, false]),
+    );
   });
 });
