@@ -970,6 +970,7 @@ async def create_match_manual(request: Request, req: CreateMatchManualRequest) -
         recorded, match_id = await _server._register_match_at(state, target, fallback_name=req.name)
     except OSError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    _server._remember_match_parent(target)
     return _server._register_response(state, target.resolve(), recorded, match_id)
 
 
@@ -1108,6 +1109,7 @@ async def create_match_from_scoreboard(
         recorded, match_id = await _server._register_match_at(state, target, fallback_name=req.name)
     except OSError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    _server._remember_match_parent(target)
     return _server._register_response(state, target.resolve(), recorded, match_id)
 
 

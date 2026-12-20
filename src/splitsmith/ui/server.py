@@ -5831,6 +5831,26 @@ class DetectionModelSettings(BaseModel):
     active_job: str | None = Field(description="The running model download job, if any.")
 
 
+class CreateMatchSettings(BaseModel):
+    """Where the create page starts: the last parent folder, or the default."""
+
+    parent_dir: str
+    #: False when a remembered folder is not there now (an unplugged drive).
+    exists: bool
+    remembered: bool
+
+
+def _remember_match_parent(target: Path) -> None:
+    """Record the folder a new match was created in. Hosted never does."""
+    if _hosted_mode_active():
+        return
+    prefs = user_config.load_global_prefs()
+    parent = target.resolve().parent.as_posix()
+    if prefs.last_match_parent_dir != parent:
+        prefs.last_match_parent_dir = parent
+        user_config.save_global_prefs(prefs)
+
+
 class ScrubSettingsRequest(BaseModel):
     """Body for PUT /api/settings/scrub: the Audit full-resolution switch."""
 
@@ -9711,6 +9731,20 @@ def create_app(
         prefs.auto_sync_enabled = req.enabled
         user_config.save_global_prefs(prefs)
         return JSONResponse({"global_enabled": prefs.auto_sync_enabled})
+
+    @app.get("/api/settings/create-match", response_model=CreateMatchSettings)
+    async def get_create_match_settings() -> CreateMatchSettings:
+        """The parent folder the create page starts from (local only)."""
+        if _hosted_mode_active():
+            raise HTTPException(status_code=404, detail="not found")
+        remembered = user_config.load_global_prefs().last_match_parent_dir
+        if not remembered:
+            return CreateMatchSettings(
+                parent_dir=(Path.home() / "Splitsmith").as_posix(), exists=True, remembered=False
+            )
+        return CreateMatchSettings(
+            parent_dir=remembered, exists=_is_dir_with_timeout(Path(remembered)), remembered=True
+        )
 
     @app.get("/api/settings/scrub")
     async def get_scrub_settings() -> JSONResponse:

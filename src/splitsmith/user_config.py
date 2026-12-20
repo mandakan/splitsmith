@@ -170,6 +170,9 @@ class GlobalPrefs(BaseModel):
     # (``ensemble.features.MODEL_SETS``): ``base`` needs no download,
     # ``clap`` adds the 120 MB CLAP model. ``SPLITSMITH_MODEL_SET`` wins.
     detection_model_set: str = "base"
+    # The folder the last match was created in (its parent), as_posix: the
+    # create page starts there. Local only; hosted owns its own layout.
+    last_match_parent_dir: str | None = None
 
 
 # ---------------------------------------------------------------------------
