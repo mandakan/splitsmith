@@ -45,7 +45,7 @@ describe("ProjectFolderField", () => {
     render(<ProjectFolderField hostedMode={false} matchName="Winter Cup 2026" onChange={onChange} />);
     expect(await screen.findByText("/data/matches")).toBeInTheDocument();
     await waitFor(() =>
-      expect(last(onChange)).toEqual({ projectFolder: "/data/matches/winter-cup-2026", valid: true }),
+      expect(last(onChange)).toEqual({ projectFolder: "/data/matches/winter-cup-2026", valid: true, problem: null }),
     );
     expect(screen.getByText("/data/matches/winter-cup-2026/")).toBeInTheDocument();
   });
@@ -61,10 +61,10 @@ describe("ProjectFolderField", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Folder not found: /Volumes/gone. Pick where matches go.",
     );
-    expect(last(onChange)).toEqual({ projectFolder: null, valid: false });
+    expect(last(onChange)).toEqual({ projectFolder: null, valid: false, problem: "Pick a parent folder." });
     fireEvent.click(screen.getByRole("button", { name: /change/i }));
     fireEvent.click(screen.getByRole("button", { name: "stub pick" }));
-    await waitFor(() => expect(last(onChange)).toEqual({ projectFolder: "/new/place/winter-cup", valid: true }));
+    await waitFor(() => expect(last(onChange)).toEqual({ projectFolder: "/new/place/winter-cup", valid: true, problem: null }));
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -88,13 +88,37 @@ describe("ProjectFolderField", () => {
     const onChange = vi.fn();
     const { container } = render(<ProjectFolderField hostedMode matchName="Winter Cup" onChange={onChange} />);
     expect(container).toBeEmptyDOMElement();
-    expect(last(onChange)).toEqual({ projectFolder: null, valid: true });
+    expect(last(onChange)).toEqual({ projectFolder: null, valid: true, problem: null });
     expect(api.getCreateMatchSettings).not.toHaveBeenCalled();
   });
 
   it("flags a taken or malformed folder name", () => {
-    expect(slugProblem("winter-cup", new Set(["winter-cup"]))).toMatch(/already exists/);
-    expect(slugProblem("Winter Cup", new Set())).toMatch(/kebab-case/);
-    expect(slugProblem("winter-cup", new Set())).toBeNull();
+    const existing = new Set(["/data/matches/winter-cup"]);
+    expect(slugProblem("winter-cup", "/data/matches/", existing)).toMatch(/already exists/);
+    expect(slugProblem("winter-cup", "/Volumes/X9/matches", existing)).toBeNull();
+    expect(slugProblem("Winter Cup", "/data/matches", new Set())).toMatch(/lowercase/);
+    expect(slugProblem("winter-cup", "/data/matches", new Set())).toBeNull();
+  });
+
+  it("says at once that the suggested folder is taken", async () => {
+    vi.mocked(api.getRecentProjectsDetail).mockResolvedValue([
+      { path: "/data/matches/winter-cup", kind: "match" },
+    ] as never);
+    const onChange = vi.fn();
+    render(<ProjectFolderField hostedMode={false} matchName="Winter Cup" onChange={onChange} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/already exists/);
+    expect(last(onChange)).toMatchObject({ valid: false, problem: "Check the folder name." });
+    expect(screen.queryByText("Will create")).toBeNull();
+  });
+
+  it("lets a name be used again when that match is elsewhere or deleted", async () => {
+    vi.mocked(api.getRecentProjectsDetail).mockResolvedValue([
+      { path: "/home/me/Splitsmith/winter-cup", kind: "match" },
+      { path: "/data/matches/winter-cup", kind: "missing" },
+    ] as never);
+    const onChange = vi.fn();
+    render(<ProjectFolderField hostedMode={false} matchName="Winter Cup" onChange={onChange} />);
+    await waitFor(() => expect(last(onChange).valid).toBe(true));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

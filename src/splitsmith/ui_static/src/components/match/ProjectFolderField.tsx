@@ -16,6 +16,8 @@ export interface ProjectFolderValue {
   /** The folder to create; null hosted, or while it cannot be created. */
   projectFolder: string | null;
   valid: boolean;
+  /** Why it is not valid, for the line beside Create; null when it is. */
+  problem: string | null;
 }
 
 interface Props {
@@ -32,14 +34,21 @@ export function projectFolderPath(parentDir: string, slug: string): string {
   return `${trimmed || "."}/${slug}`;
 }
 
-/** Null when ``slug`` can name the new folder, otherwise why not. */
-export function slugProblem(slug: string, existing: ReadonlySet<string>): string | null {
+function normalised(path: string): string {
+  return path.replace(/\\/g, "/").replace(/\/+$/, "");
+}
+
+/** Null when ``slug`` can name a new folder in ``parentDir``, otherwise why
+ *  not. ``existing`` holds whole paths: the same name elsewhere is fine. */
+export function slugProblem(slug: string, parentDir: string, existing: ReadonlySet<string>): string | null {
   const trimmed = slug.trim();
-  if (!trimmed) return "Folder name can't be empty";
+  if (!trimmed) return "Give the folder a name.";
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(trimmed)) {
-    return "Use kebab-case: lowercase letters, digits, hyphens";
+    return "Use lowercase letters, digits and hyphens in the folder name.";
   }
-  if (existing.has(trimmed)) return "A match folder by that name already exists";
+  if (existing.has(normalised(projectFolderPath(parentDir, trimmed)))) {
+    return "This match folder already exists. Open it from Matches, or use another name.";
+  }
   return null;
 }
 
@@ -49,7 +58,7 @@ export function ProjectFolderField({ hostedMode, matchName, onChange }: Props) {
   const [slug, setSlug] = useState("");
   const [slugDirty, setSlugDirty] = useState(false);
   const [showSlugError, setShowSlugError] = useState(false);
-  const [existingLeaves, setExistingLeaves] = useState<Set<string>>(new Set());
+  const [existing, setExisting] = useState<Set<string>>(new Set());
   const [pickerOpen, setPickerOpen] = useState(false);
 
   useEffect(() => {
@@ -71,12 +80,8 @@ export function ProjectFolderField({ hostedMode, matchName, onChange }: Props) {
       .getRecentProjectsDetail()
       .then((projects) => {
         if (cancelled) return;
-        const leaves = new Set<string>();
-        for (const p of projects) {
-          const leaf = p.path.split("/").filter(Boolean).pop();
-          if (leaf) leaves.add(leaf);
-        }
-        setExistingLeaves(leaves);
+        // A deleted match stays in the list as "missing": its name is free.
+        setExisting(new Set(projects.filter((p) => p.kind !== "missing").map((p) => normalised(p.path))));
       })
       .catch(() => {});
     return () => {
@@ -90,19 +95,23 @@ export function ProjectFolderField({ hostedMode, matchName, onChange }: Props) {
     setShowSlugError(false);
   }, [matchName, slugDirty]);
 
-  const problem = useMemo(() => slugProblem(slug, existingLeaves), [slug, existingLeaves]);
+  const nameProblem = useMemo(() => slugProblem(slug, parentDir ?? "", existing), [slug, parentDir, existing]);
   const projectFolder = parentDir && slug && !missing ? projectFolderPath(parentDir, slug) : null;
-  const valid = hostedMode || (projectFolder !== null && problem === null);
+  const valid = hostedMode || (projectFolder !== null && nameProblem === null);
+  // The field itself says what is wrong with the name; Create only points to it.
+  const problem = valid ? null : missing ? "Pick a parent folder." : "Check the folder name.";
 
   const report = useRef(onChange);
   report.current = onChange;
   useEffect(() => {
-    report.current({ projectFolder: hostedMode ? null : projectFolder, valid });
-  }, [hostedMode, projectFolder, valid]);
+    report.current({ projectFolder: hostedMode ? null : projectFolder, valid, problem });
+  }, [hostedMode, projectFolder, valid, problem]);
 
   if (hostedMode) return null;
 
-  const slugError = showSlugError ? problem : null;
+  // While typing, a half-written name is no error; a filled-in one that
+  // cannot be used says so at once.
+  const slugError = showSlugError || (slug && !slugDirty) ? nameProblem : null;
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-rule bg-surface-3 px-4 py-3.5">
       <div className="flex items-center justify-between gap-3">
@@ -150,7 +159,7 @@ export function ProjectFolderField({ hostedMode, matchName, onChange }: Props) {
           </p>
         )}
       </div>
-      {projectFolder && (
+      {projectFolder && !nameProblem && (
         <div className="border-t border-rule pt-3">
           <Label>Will create</Label>
           <div className="mt-0.5 truncate font-mono text-sm text-ink">{projectFolder}/</div>
