@@ -8,8 +8,17 @@
  * next" rule lives in exactly one place (`nextAction`) and the header's
  * primary button and the current row cannot disagree.
  */
-import type { Job, ShooterListEntry, StageStatus, TriageCell, TriageResponse } from "@/lib/api";
+import type {
+  AutoSyncStatus,
+  Job,
+  ShooterListEntry,
+  StageStatus,
+  SyncStatusResponse,
+  TriageCell,
+  TriageResponse,
+} from "@/lib/api";
 import { isJobActive } from "@/lib/jobs";
+import type { DetailsNotice } from "@/lib/stageDetails";
 import { countsAsDone } from "@/lib/stageStatus";
 
 export type RowAction =
@@ -212,4 +221,54 @@ export function formatClock(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = seconds - m * 60;
   return `${m}:${s.toFixed(1).padStart(4, "0")}`;
+}
+
+/** The one notice Overview shows (issue: one thing to read, in one
+ *  place). The empty state and the header's next step are the page, not
+ *  notices; the hosted sync row and the audio model are settings and live
+ *  in the Settings sheet, so only sync news that needs the user reaches
+ *  this slot. */
+export type OverviewNotice =
+  | { kind: "error"; text: string }
+  | { kind: "stage_details"; title: string; slug: string; name: string }
+  | { kind: "sync"; text: string }
+  | { kind: "reel" };
+
+export interface NoticeInputs {
+  /** The page's error lines, most important first; null when clear. */
+  errors: readonly (string | null)[];
+  details: DetailsNotice | null;
+  editDenied: boolean;
+  /** `syncNotice`'s line, or null. */
+  sync: string | null;
+  /** The highlight reel has something to show (`showReelCard`). */
+  reel: boolean;
+}
+
+/** Priority: what went wrong, then what blocks the next step (a stage
+ *  without a time cannot be trimmed), then sync news, then the reel offer.
+ *  At most one is returned. */
+export function overviewNotice(i: NoticeInputs): OverviewNotice | null {
+  const error = i.errors.find((e): e is string => e != null);
+  if (error) return { kind: "error", text: error };
+  if (i.details && !i.editDenied && i.details.shooters.length > 0) {
+    const first = i.details.shooters[0];
+    return { kind: "stage_details", title: i.details.title, slug: first.slug, name: first.name };
+  }
+  if (i.sync) return { kind: "sync", text: i.sync };
+  if (i.reel) return { kind: "reel" };
+  return null;
+}
+
+/** Sync state the user has to act on, as one line; null when sync is
+ *  fine, not set up, or still loading. Pending edits are not news: auto
+ *  sync pushes them, and the Settings sheet shows them. */
+export function syncNotice(status: SyncStatusResponse | null, auto: AutoSyncStatus | null): string | null {
+  if (auto?.hosted_deleted) return "Deleted on hosted. Sync is off for this match.";
+  if (auto?.enabled && auto.paused_reason) return `Auto-sync paused: ${auto.paused_reason}`;
+  if (auto?.enabled && auto.last_auto && !auto.last_auto.ok) return `Last auto-sync failed: ${auto.last_auto.message}`;
+  if (!status?.configured) return null;
+  if (status.errors.length > 0) return `Sync cannot run: ${status.errors[0]}`;
+  if ((status.remote_changes ?? 0) > 0) return "Hosted has newer changes.";
+  return null;
 }

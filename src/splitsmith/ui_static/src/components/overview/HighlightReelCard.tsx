@@ -3,14 +3,14 @@
  * part 2): how close the match is to unlocking it, the stages in the way
  * with a link to each fix, then the way into Export's reel mode. One row in
  * SyncCard's shape; its button is `default` because the page's primary is
- * the next-step action.
+ * the next-step action. The readiness is read by `useHighlightReadiness`
+ * so the page can weigh the card against its other notices (one at a time).
  */
 import { Clapperboard } from "lucide-react";
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
-import { type HighlightReadiness, api } from "@/lib/api";
+import type { HighlightReadiness } from "@/lib/api";
 import { blockerFix, blockingStages, readinessLine, showReelCard } from "@/lib/highlightReel";
 
 /** Blockers listed before the rest fold into "and N more". */
@@ -19,30 +19,12 @@ const SHOWN_BLOCKERS = 3;
 export function HighlightReelCard({
   slug,
   href,
-  version,
+  readiness,
 }: {
   slug: string;
   href: (...segments: string[]) => string;
-  /** Anything that changes when a stage's state may have: re-reads it. */
-  version: unknown;
+  readiness: HighlightReadiness | null;
 }) {
-  const [readiness, setReadiness] = useState<HighlightReadiness | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    api
-      .getHighlights(slug)
-      .then((r) => {
-        if (live) setReadiness(r);
-      })
-      .catch(() => {
-        if (live) setReadiness(null);
-      });
-    return () => {
-      live = false;
-    };
-  }, [slug, version]);
-
   if (readiness == null || !showReelCard(readiness)) return null;
   const blockers = blockingStages(readiness);
   const shown = blockers.slice(0, SHOWN_BLOCKERS);

@@ -75,7 +75,7 @@ export function DetectionModelCard() {
         </span>
         <h2 className="text-md font-medium text-ink">Audio model for head cameras</h2>
         <NewChip feature={FEATURE} />
-        <p className="min-w-0 flex-1 text-sm text-ink-2">
+        <p className="min-w-[16rem] flex-1 text-sm text-ink-2">
           Downloads a 120 MB model once. Improves shot detection on head cameras a little.
         </p>
         <button
