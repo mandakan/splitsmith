@@ -96,7 +96,9 @@ must not move.
   signed in a throwaway worktree, smokes it and uploads the DMG to the GitHub
   release, reading the `APPLE_API_*` notarization vars from
   `~/.appstoreconnect/splitsmith-desktop.env`. **Signing stays local on
-  purpose.**
+  purpose.** `signing-keychain.sh` unlocks splitsmith's own keychain and signs
+  a probe file first: a locked keychain still lists its identity, so only a
+  real signature proves it (`tests/test_signing_keychain.py`).
 - **Every shipped desktop build, DMG and Linux alike, bundles the wheel PyPI
   serves, never one built from a checkout**: only `publish-pypi.yml` bakes the
   YouTube OAuth client in (a DMG built from a checkout once shipped with empty
