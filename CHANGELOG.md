@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.90.1](https://github.com/mandakan/splitsmith/compare/v0.90.0...v0.90.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **create:** say why Create is disabled, and only block a folder that exists there ([#1802](https://github.com/mandakan/splitsmith/issues/1802)) ([b77ad66](https://github.com/mandakan/splitsmith/commit/b77ad668b602bdc86692813f90b84af699e57f00))
+* **desktop:** release.sh unlocks its own signing keychain and proves it signs ([#1800](https://github.com/mandakan/splitsmith/issues/1800)) ([c4a7cf9](https://github.com/mandakan/splitsmith/commit/c4a7cf97d2414b5645a2c4ef2325d20675ce05c2))
+
 ## [0.90.0](https://github.com/mandakan/splitsmith/compare/v0.89.0...v0.90.0) (2026-12-20)
 
 
