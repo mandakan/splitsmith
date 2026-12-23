@@ -50,6 +50,7 @@ _ONSET_KEEP_S = 0.04
 _LINES_LO_HZ = 1500.0
 _LINES_HI_HZ = 7000.0
 _LINES_SUSTAIN_S = 0.15
+_LINES_CHUNK_COLUMNS = 2000
 
 
 class Spectrogram(BaseModel):
@@ -240,21 +241,40 @@ def tone_lines(audio: np.ndarray, sr: int) -> list[ToneLine]:
     hop = int(_ONSET_HOP_S * sr)
     if len(audio) < _ONSET_NPERSEG or hop < 1:
         return []
-    f, t, z = stft(audio, fs=sr, nperseg=_ONSET_NPERSEG, noverlap=_ONSET_NPERSEG - hop, boundary=None)
-    m = np.abs(z).astype(np.float32)
+    f = np.fft.rfftfreq(_ONSET_NPERSEG, 1.0 / sr)
     step = f[1] - f[0]
     k = max(3, int(round(300 / step)))
     keep = np.flatnonzero((f >= _LINES_LO_HZ) & (f <= _LINES_HI_HZ))
     if keep.size == 0 or keep[0] - k < 0 or keep[-1] + k >= len(f):
         return []
-    sub = m[keep[0] - k : keep[-1] + k + 1]
     # Each bin against the median of its neighbours, the line's own five bins
     # left out; the line is the loudest of the bin and its two neighbours.
     footprint = np.ones((2 * k + 1, 1), dtype=bool)
     footprint[k - 2 : k + 3] = False
-    neigh = median_filter(sub, footprint=footprint, mode="nearest")[k : k + keep.size]
-    line = np.maximum(np.maximum(sub[:-2], sub[1:-1]), sub[2:])[k - 1 : k - 1 + keep.size]
-    ratio = line / (neigh + 1e-12)
+    # A few seconds of spectrogram at a time, and only the rows in reach of
+    # the lines' range: a multi-stage take's window runs to minutes, and its
+    # whole spectrogram to gigabytes. The columns are the same either way.
+    ratios, times = [], []
+    last = (len(audio) - _ONSET_NPERSEG) // hop  # the last column that needs no padding
+    for first in range(0, last + 1, _LINES_CHUNK_COLUMNS):
+        until = min(first + _LINES_CHUNK_COLUMNS, last + 1)
+        # The final chunk takes the buffer's tail too, which stft pads into
+        # one more column, as it does for a whole buffer.
+        stop = len(audio) if until == last + 1 else (until - 1) * hop + _ONSET_NPERSEG
+        _f, t, z = stft(
+            audio[first * hop : stop],
+            fs=sr,
+            nperseg=_ONSET_NPERSEG,
+            noverlap=_ONSET_NPERSEG - hop,
+            boundary=None,
+        )
+        sub = np.abs(z[keep[0] - k : keep[-1] + k + 1]).astype(np.float32)
+        neigh = median_filter(sub, footprint=footprint, mode="nearest")[k : k + keep.size]
+        line = np.maximum(np.maximum(sub[:-2], sub[1:-1]), sub[2:])[k - 1 : k - 1 + keep.size]
+        ratios.append(line / (neigh + 1e-12))
+        times.append(t + first * hop / sr)
+    ratio = np.concatenate(ratios, axis=1)
+    t = np.concatenate(times)
     present = ratio > _LINE_PROMINENCE
     n = max(1, int(round(_LINES_SUSTAIN_S / _ONSET_HOP_S)))
     if present.shape[1] <= n:

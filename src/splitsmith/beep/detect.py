@@ -19,7 +19,7 @@ Strategy:
    #949 defect 2): a candidate at every start of a sustained tonal line
    (``beep_tone.tone_lines``) that no run's time is already at. A beep too
    quiet for the cutoff, or one inside another sound's run, still starts a
-   line. Over the 328 labelled clips the beep is a candidate on 312 with
+   line. Over the 328 labelled clips the beep is a candidate on 313 with
    them and on 298 without.
 3. **Ranking**: every candidate gets ten timer-agnostic features
    (``beep_features.candidate_features``: silence preference, tonal ratio,
@@ -470,6 +470,8 @@ def _tone_line_runs(
     for line, time in lines:
         if line.prominence < config.tone_candidate_min_prominence:
             continue
+        if line.duration_s * 1000.0 < config.min_duration_ms:
+            continue
         if any(abs(time - t) <= _SAME_EVENT_S for t in taken_s):
             continue
         s = min(n - 1, int(round(time * sample_rate)))
@@ -479,9 +481,13 @@ def _tone_line_runs(
     return out
 
 
-# Logits are clamped to +/- this, and a lone candidate's margin is measured
-# against its negative: the trainer's rules (scripts/train_beep_ranker.py).
+# Logits are clamped to +/- LOGIT_CLAMP, and a lone candidate's margin is
+# measured against an even chance: the trainer's rules
+# (scripts/train_beep_ranker.py). Against the clamp a lone candidate led by 10
+# and more whatever it was, and the head trusted the one weak candidate of a
+# window with no beep in it (PR #1804).
 LOGIT_CLAMP = 10.0
+LONE_MARGIN_LOGIT = 0.0
 
 
 def _sigmoid(z: float) -> float:
@@ -511,7 +517,7 @@ def _learned_scores(runs: list[_Run], ranker: BeepRankerConfig) -> list[tuple[fl
     out = []
     for i, z in enumerate(clamped):
         others = [o for j, o in enumerate(clamped) if j != i]
-        margin = z - (max(others) if others else -LOGIT_CLAMP)
+        margin = z - (max(others) if others else LONE_MARGIN_LOGIT)
         out.append((_sigmoid(raw[i]), _sigmoid(a * z + b * margin + ranker.head_intercept)))
     return out
 

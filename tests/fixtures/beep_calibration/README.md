@@ -57,7 +57,7 @@ uv run python scripts/eval_beep_detector.py --tag handheld
 uv run python scripts/eval_beep_detector.py --track full
 uv run python scripts/eval_beep_detector.py --json out/run.json
 uv run python scripts/eval_beep_detector.py --track clip --json tests/fixtures/beep_calibration/baseline.json
-uv run python scripts/eval_beep_detector.py --track clip --ranker heuristic --no-tone-onset --json tests/fixtures/beep_calibration/baseline_heuristic.json
+uv run python scripts/eval_beep_detector.py --track clip --ranker heuristic --no-tone-onset --no-tone-candidates --json tests/fixtures/beep_calibration/baseline_heuristic.json
 ```
 
 ## Auto-tag rules

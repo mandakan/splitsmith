@@ -113,7 +113,70 @@ def collect(manifest_path: Path = MANIFEST_PATH, fixtures_dir: Path = FIXTURES_D
     return clips
 
 
+# A window with no beep in it: each clip up to this long before its beep, and
+# from this long after it, when what is left is long enough to search.
+BEEPLESS_BEFORE_S = 0.15
+BEEPLESS_AFTER_S = 1.0
+BEEPLESS_MIN_S = 1.5
+# Windows cut as beepless that hold a timer all the same (another bay's, or a
+# start before this one): their winner is a strong line of 0.5 to 0.7 s that
+# the ranker gives 0.96 or more, and on Blacksmith Handgun Open 3 three
+# cameras hear it. Judged from the candidates' features, not by ear. Teaching
+# the head that these are no beep cost 17 trusted real beeps out of fold.
+BEEPLESS_HOLDS_A_TIMER = frozenset(
+    {
+        "stage-shots-blacksmith-handgun-open-2026-stage3-s0fe3d797#after",
+        "stage-shots-blacksmith-handgun-open-2026-stage3-s36ed6e4e#before",
+        "stage-shots-blacksmith-handgun-open-2026-stage3-s97dcec94-apple-iphone17pro#after",
+        "stage-shots-bofors-bombardment-2026-stage6-s0fe3d797#before",
+        "stage-shots-hfo-masters-2026-stage5-s9c1a2e74#before",
+    }
+)
+
+
+def beepless_slices(audio: np.ndarray, sr: int, beep_s: float) -> dict[str, np.ndarray]:
+    """The parts of a clip that do not hold its beep, by name."""
+    parts = {
+        "before": audio[: max(0, int((beep_s - BEEPLESS_BEFORE_S) * sr))],
+        "after": audio[int((beep_s + BEEPLESS_AFTER_S) * sr) :],
+    }
+    return {name: part for name, part in parts.items() if len(part) >= BEEPLESS_MIN_S * sr}
+
+
+def collect_beepless(manifest_path: Path = MANIFEST_PATH, fixtures_dir: Path = FIXTURES_DIR) -> list[Clip]:
+    """Every fixture's beepless windows as clips whose candidates are all
+    wrong, named ``<stem>#before`` and ``<stem>#after``.
+
+    The detector is asked about such windows all the time (a secondary camera
+    that did not hear the timer, a take window that missed the stage), and
+    every labelled clip holds a beep, so without these the confidence head
+    never sees a winner that should not be trusted: fitted on the clips alone
+    it put 53 of 563 such winners at 0.97 or more out of fold (PR #1804). They
+    train and test
+    the head only; the ranker still learns from clips that hold a beep.
+    """
+    config = BeepDetectConfig(top_n_candidates=ALL_CANDIDATES, ranker=BeepRankerConfig(ranker="heuristic"))
+    clips = []
+    for entry in load_manifest(manifest_path).fixtures:
+        audio, sr = load_audio(fixtures_dir / entry.clip_wav)
+        for name, part in beepless_slices(audio, sr, entry.ground_truth_in_clip).items():
+            if f"{entry.stem}#{name}" in BEEPLESS_HOLDS_A_TIMER:
+                continue
+            try:
+                detection: BeepDetection | None = detect_beep(part, sr, config)
+            except BeepNotFoundError:
+                detection = None
+            # No time in the window is the beep.
+            nowhere = entry.model_copy(update={"stem": f"{entry.stem}#{name}", "ground_truth_in_clip": -1e6})
+            clips.append(clip_from_detection(nowhere, detection))
+    return clips
+
+
 LOGIT_CLAMP = 10.0
+# A lone candidate's margin is measured against an even chance, not against
+# the clamp: against the clamp every lone candidate led by 10 and more, and
+# 81 of the 563 beepless windows with a candidate have exactly one.
+LONE_MARGIN_LOGIT = 0.0
 TOP_N = 5
 TOP1_FLOOR = 78  # 51.2 % + 10 pp of 127, rounded up
 TOPN_FLOOR = 105  # today's top-N, 82.7 %
@@ -146,7 +209,7 @@ def margins(logits: Sequence[float]) -> list[float]:
     out = []
     for i, z in enumerate(logits):
         others = [o for j, o in enumerate(logits) if j != i]
-        out.append(z - (max(others) if others else -LOGIT_CLAMP))
+        out.append(z - (max(others) if others else LONE_MARGIN_LOGIT))
     return out
 
 
@@ -439,6 +502,7 @@ def main() -> None:
     args = parser.parse_args()
 
     clips = collect()
+    beepless = collect_beepless()
     tags = {e.stem: list(e.tags) for e in load_manifest(MANIFEST_PATH).fixtures}
     today = heuristic_outcomes(clips, tags)
     report: dict[str, Any] = {
@@ -451,8 +515,8 @@ def main() -> None:
         "models": {},
     }
     for name, make in _models().items():
-        probs = oof_probs(clips, make)
-        head = oof_head_confidence(clips, probs)
+        probs = oof_probs(clips + beepless, make)
+        head = oof_head_confidence(clips + beepless, probs)
         res = outcomes(clips, probs, head, tags)
         g = gate(res)
         lost = [o.stem for o, t in zip(res, today, strict=True) if t.top1 and not o.top1]
@@ -489,10 +553,19 @@ def main() -> None:
         }
     # The shipped LR head (spec "Decision after the report"): one fit over all
     # out-of-fold logits, and how it scores the out-of-fold winners.
-    lr_probs = {stem: d["probs"] for stem, d in report["models"]["lr"]["oof"].items() if d["probs"]}
-    head = fit_final_head(clips, lr_probs)
+    lr_probs = oof_probs(clips + beepless, _models()["lr"])
+    head = fit_final_head(clips + beepless, lr_probs)
     report["models"]["lr"]["final_fit"]["head"] = head
-    report["models"]["lr"]["final_head_bins"] = final_head_bins(clips, lr_probs, head, (0.95, 0.97, 0.99))
+    bins = final_head_bins(clips, lr_probs, head, (0.95, 0.97, 0.99))
+    for b, less in zip(bins, final_head_bins(beepless, lr_probs, head, (0.95, 0.97, 0.99)), strict=True):
+        # No winner in a beepless window is right, so each one trusted is wrong.
+        b["beepless_trusted"] = less["n"]
+    report["models"]["lr"]["final_head_bins"] = bins
+    report["beepless"] = {
+        "windows": len(beepless),
+        "with_candidates": sum(bool(c.rows) for c in beepless),
+        "left_out": sorted(BEEPLESS_HOLDS_A_TIMER),
+    }
     lr_top1 = report["models"]["lr"]["gate"]["top1_hits"]
     gbdt_top1 = report["models"]["gbdt"]["gate"]["top1_hits"]
     winner = "lr" if (gbdt_top1 - lr_top1) / len(clips) <= 0.02 else "gbdt"
@@ -532,7 +605,10 @@ def _print(report: dict[str, Any]) -> None:
         for b in m["bins"]:
             print(f"    {b['bin']:9} n={b['n']:3} right={b['right']:3}")
     for b in report["models"]["lr"].get("final_head_bins", []):
-        print(f"  lr final head >= {b['threshold']}: n={b['n']} wrong={b['wrong']}")
+        print(
+            f"  lr final head >= {b['threshold']}: n={b['n']} wrong={b['wrong']}"
+            f" beepless trusted={b.get('beepless_trusted', 0)}"
+        )
     print(f"winner: {report['winner']}  ship: {report['ship']}")
 
 

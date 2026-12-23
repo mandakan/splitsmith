@@ -58,3 +58,7 @@ def test_the_shipped_head_auto_trusts_no_wrong_beep_out_of_fold() -> None:
     [at_threshold] = [b for b in report["final_head_bins"] if b["threshold"] == threshold]
     assert at_threshold["wrong"] == 0
     assert at_threshold["n"] > 0
+    # Nor the winner of a window with no beep in it (the trainer's
+    # ``collect_beepless``): the head trusted 53 of 563 before it saw any.
+    assert at_threshold["beepless_trusted"] == 0
+    assert json.loads(REPORT.read_text(encoding="utf-8"))["beepless"]["with_candidates"] > 100

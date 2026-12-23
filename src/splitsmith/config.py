@@ -309,7 +309,7 @@ class BeepRankerConfig(BaseModel):
     """
 
     ranker: Literal["learned", "heuristic"] = "learned"
-    model_version: str = "beep-ranker-lr-be3efc04"
+    model_version: str = "beep-ranker-lr-3e625225"
     features: tuple[str, ...] = (
         "log_silence",
         "tonal_ratio",
@@ -323,50 +323,54 @@ class BeepRankerConfig(BaseModel):
         "line_duration_s",
     )
     mean: tuple[float, ...] = (
-        0.4344566,
-        0.77480956,
-        289.35169353,
-        3.55718142,
-        0.49895492,
-        0.29517649,
-        5.43666495,
-        0.35534591,
-        1.1608644,
-        0.1406934,
+        0.44255569,
+        0.77485906,
+        291.02544702,
+        3.57848146,
+        0.50308229,
+        0.29742441,
+        5.41838552,
+        0.34834437,
+        1.1471413,
+        0.14075258,
     )
     scale: tuple[float, ...] = (
-        1.40451874,
-        0.11486371,
-        145.6497251,
-        1.15178913,
-        0.29774658,
-        0.19314479,
-        3.73651185,
-        0.47861801,
-        1.71482735,
-        0.22201447,
+        1.40238645,
+        0.11404584,
+        145.5383393,
+        1.12758799,
+        0.29607346,
+        0.19278284,
+        3.74776579,
+        0.47644577,
+        1.71880962,
+        0.22321142,
     )
     coef: tuple[float, ...] = (
-        0.25835245,
-        0.79904891,
-        0.10345695,
-        -0.09466396,
-        0.19696235,
-        2.62532921,
-        3.84659353,
-        -0.49303721,
-        1.09987678,
-        1.18308157,
+        0.25908516,
+        0.79107266,
+        0.1033004,
+        -0.09828998,
+        0.19736144,
+        2.61583516,
+        3.85436968,
+        -0.48090175,
+        1.10376145,
+        1.17426403,
     )
-    intercept: float = -3.63070653
-    head_coef: tuple[float, float] = (0.20625578, 1.15088314)
-    head_intercept: float = -2.50184613
+    intercept: float = -3.61758573
+    head_coef: tuple[float, float] = (0.63637194, 0.63953333)
+    head_intercept: float = -4.12522595
 
     @model_validator(mode="after")
     def _shapes_match_the_features(self) -> BeepRankerConfig:
         expected = tuple(BeepFeatures.model_fields)
         if self.features != expected:
-            raise ValueError(f"features must be {expected} in that order, got {self.features}")
+            raise ValueError(
+                f"features must be {expected} in that order, got {self.features}. A ranker block "
+                "copied into a config file from an earlier version no longer fits: remove it to use "
+                "the shipped ranker."
+            )
         for name in ("mean", "scale", "coef"):
             if len(getattr(self, name)) != len(expected):
                 raise ValueError(f"{name} has {len(getattr(self, name))} values for {len(expected)} features")
