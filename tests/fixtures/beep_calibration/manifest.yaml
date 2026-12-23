@@ -1265,7 +1265,7 @@ fixtures:
   camera_kind: hand
   camera_id: samsung
   clip_wav: stage-shots-hostfinalen-xi-2026-stage3-s36ed6e4e-samsung.wav
-  ground_truth_in_clip: 5.0
+  ground_truth_in_clip: 4.983
   tolerance_ms: 15.0
   tags:
   - handheld

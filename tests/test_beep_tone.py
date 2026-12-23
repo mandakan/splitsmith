@@ -155,7 +155,7 @@ def test_detect_beep_puts_the_beep_on_its_tone(stem: str, old_error_ms: int) -> 
     from splitsmith.config import BeepDetectConfig
 
     audio, sr, beep = _fixture(stem)
-    old = beep_detect.detect_beep(audio, sr, BeepDetectConfig(tone_onset=False)).time
+    old = beep_detect.detect_beep(audio, sr, BeepDetectConfig(tone_onset=False, tone_candidates=False)).time
     assert (old - beep) * 1000 == pytest.approx(old_error_ms, abs=5)
     new = beep_detect.detect_beep(audio, sr, BeepDetectConfig()).time
     assert abs(new - beep) * 1000 < 10
@@ -167,3 +167,28 @@ def test_a_harmonic_starting_at_the_beep_keeps_it() -> None:
     audio, sr, beep = _fixture("stage-shots-tallmilan-2026-stage7-s97dcec94-apple-iphone17pro")
     assert beep_tone.tone_line_hz(audio, sr, beep) == pytest.approx(1600, abs=60)
     assert beep_tone.tone_onset(audio, sr, beep) is None
+
+
+def _hiss(seconds: float, start: float, length: float, level: float, seed: int = 2) -> np.ndarray:
+    """Broadband noise (a voice's or the wind's share of the timer band)."""
+    out = np.zeros(int(seconds * SR), dtype=np.float32)
+    i, n = int(start * SR), int(length * SR)
+    out[i : i + n] = level * np.random.default_rng(seed).standard_normal(n).astype(np.float32)
+    return out
+
+
+def test_a_tone_starts_a_line_and_noise_and_shots_start_none() -> None:
+    """tone_lines: one line where the tone starts, at its frequency and of its
+    length; the hiss that runs into it and the click after it make none."""
+    sig = _tone(3.0, 2800, 1.0) + _hiss(3.0, 0.5, 0.5, 0.2) + _click(3.0, 2.0)
+    lines = beep_tone.tone_lines(sig, SR)
+    assert len(lines) == 1
+    line = lines[0]
+    assert line.start_s == pytest.approx(1.0, abs=0.015)
+    assert line.hz == pytest.approx(2800, abs=60)
+    assert line.duration_s == pytest.approx(0.4, abs=0.1)
+    assert line.prominence > 20
+
+
+def test_a_buffer_too_short_for_a_spectrum_has_no_lines() -> None:
+    assert beep_tone.tone_lines(np.zeros(100, dtype=np.float32), SR) == []

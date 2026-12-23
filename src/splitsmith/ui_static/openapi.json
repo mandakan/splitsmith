@@ -646,6 +646,16 @@
       "title": "Duration Ms",
       "type": "number"
      },
+     "line_duration_s": {
+      "default": 0.0,
+      "title": "Line Duration S",
+      "type": "number"
+     },
+     "log_line_prominence": {
+      "default": 0.0,
+      "title": "Log Line Prominence",
+      "type": "number"
+     },
      "log_peak_over_floor": {
       "title": "Log Peak Over Floor",
       "type": "number"
@@ -669,16 +679,24 @@
      "tonal_ratio": {
       "title": "Tonal Ratio",
       "type": "number"
+     },
+     "tone_line": {
+      "default": 0.0,
+      "title": "Tone Line",
+      "type": "number"
      }
     },
     "required": [
      "duration_ms",
+     "line_duration_s",
+     "log_line_prominence",
      "log_peak_over_floor",
      "log_silence",
      "log_spectral_prominence",
      "peak_over_global",
      "spectral_flatness",
-     "tonal_ratio"
+     "tonal_ratio",
+     "tone_line"
     ],
     "title": "BeepFeatures",
     "type": "object"

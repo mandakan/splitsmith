@@ -216,6 +216,11 @@ def main() -> None:
         action="store_true",
         help="Keep each candidate's rise-foot edge instead of its timer tone's start.",
     )
+    parser.add_argument(
+        "--no-tone-candidates",
+        action="store_true",
+        help="Take candidates from the envelope's runs only, none from tonal lines.",
+    )
     args = parser.parse_args()
 
     manifest = load_manifest(args.manifest)
@@ -235,7 +240,11 @@ def main() -> None:
         raise SystemExit("no fixtures matched the filters")
 
     tracks = tuple(args.track) if args.track else ("clip", "full")
-    config = BeepDetectConfig(ranker=BeepRankerConfig(ranker=args.ranker), tone_onset=not args.no_tone_onset)
+    config = BeepDetectConfig(
+        ranker=BeepRankerConfig(ranker=args.ranker),
+        tone_onset=not args.no_tone_onset,
+        tone_candidates=not args.no_tone_candidates,
+    )
 
     results: list[FixtureEvalResult] = []
     for entry in selected:

@@ -15,6 +15,7 @@ import math
 import numpy as np
 
 from ..config import BeepFeatures
+from .tone import ToneLine
 
 FEATURE_NAMES: tuple[str, ...] = tuple(BeepFeatures.model_fields)
 
@@ -53,6 +54,29 @@ def candidate_features(
         peak_over_global=run_peak / (global_peak + _EPS),
         spectral_flatness=flatness,
         log_spectral_prominence=math.log(prominence),
+    )
+
+
+# A line longer than this reads as this long: past a second it is no timer.
+LINE_DURATION_MAX_S = 1.0
+
+
+def with_tone_line(features: BeepFeatures, line: ToneLine | None) -> BeepFeatures:
+    """``features`` with the tonal line that starts at the candidate's time
+    (``beep.tone.tone_lines``), or with none: whether there is one, how far
+    it stands over its neighbouring frequencies and how long it holds. A
+    timer's beep starts a strong line that lasts 300 to 850 ms; a shot starts
+    none, and a voice or a steel ring a weak or a short one."""
+    if line is None:
+        return features.model_copy(
+            update={"tone_line": 0.0, "log_line_prominence": 0.0, "line_duration_s": 0.0}
+        )
+    return features.model_copy(
+        update={
+            "tone_line": 1.0,
+            "log_line_prominence": math.log(max(line.prominence, 1.0)),
+            "line_duration_s": min(line.duration_s, LINE_DURATION_MAX_S),
+        }
     )
 
 

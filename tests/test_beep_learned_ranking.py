@@ -70,8 +70,8 @@ def test_equal_probabilities_score_equally() -> None:
 
 
 def test_the_arithmetic_is_the_trainers() -> None:
-    """A lone run's margin is its clamped logit plus the clamp (the trainer's
-    rule), and the head reads (logit, margin) in that order."""
+    """A lone run's margin is its clamped logit against an even chance (the
+    trainer's rule), and the head reads (logit, margin) in that order."""
     import math
 
     ranker = BeepRankerConfig()
@@ -82,7 +82,7 @@ def test_the_arithmetic_is_the_trainers() -> None:
     )
     zc = max(-10.0, min(10.0, z))
     a, b = ranker.head_coef
-    expected_conf = 1.0 / (1.0 + math.exp(-(a * zc + b * (zc + 10.0) + ranker.head_intercept)))
+    expected_conf = 1.0 / (1.0 + math.exp(-(a * zc + b * (zc - 0.0) + ranker.head_intercept)))
     [(prob, conf)] = _learned_scores([run], ranker)
     # The probability ranks unclamped (predict_proba); only the head reads the clamp.
     assert prob == pytest.approx(1.0 / (1.0 + math.exp(-z)), abs=1e-15)

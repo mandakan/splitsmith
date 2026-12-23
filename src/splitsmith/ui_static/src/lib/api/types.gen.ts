@@ -7333,6 +7333,16 @@ export interface components {
         BeepFeatures: {
             /** Duration Ms */
             duration_ms: number;
+            /**
+             * Line Duration S
+             * @default 0
+             */
+            line_duration_s: number;
+            /**
+             * Log Line Prominence
+             * @default 0
+             */
+            log_line_prominence: number;
             /** Log Peak Over Floor */
             log_peak_over_floor: number;
             /** Log Silence */
@@ -7345,6 +7355,11 @@ export interface components {
             spectral_flatness: number;
             /** Tonal Ratio */
             tonal_ratio: number;
+            /**
+             * Tone Line
+             * @default 0
+             */
+            tone_line: number;
         };
         /** BeepOverrideRequest */
         BeepOverrideRequest: {

@@ -7,6 +7,7 @@ import math
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from splitsmith.beep.calibration import BeepFixtureEntry
@@ -84,7 +85,8 @@ def test_rows_carry_features_and_the_heuristic_ranking() -> None:
         time=1.0, peak_amplitude=0.1, duration_ms=300.0, candidates=[_candidate(1.0, 0.7)]
     )
     [row] = m.clip_from_detection(_entry(), detection).rows
-    assert row.features == [0.7] * 7
+    # A candidate stored before the line features reads them as 0.
+    assert row.features == [0.7] * 7 + [0.0] * 3
     assert (row.heuristic_score, row.heuristic_confidence) == (0.7, 0.5)
     assert row.group == "tallmilan-2026"
 
@@ -92,7 +94,7 @@ def test_rows_carry_features_and_the_heuristic_ranking() -> None:
 def test_logits_are_clamped_and_a_lone_candidate_has_a_defined_margin() -> None:
     m = _script()
     assert m.clip_logits([0.0, 1.0]) == [-m.LOGIT_CLAMP, m.LOGIT_CLAMP]
-    assert m.margins([3.0]) == [3.0 + m.LOGIT_CLAMP]
+    assert m.margins([3.0]) == [3.0 - m.LONE_MARGIN_LOGIT] == [3.0]
     assert m.margins([3.0, 1.0, -2.0]) == [2.0, -2.0, -5.0]
     assert all(math.isfinite(v) for v in m.margins([m.LOGIT_CLAMP]))
 
@@ -356,3 +358,24 @@ def test_collect_records_the_heuristic_ranking_whatever_the_default(tmp_path) ->
     )
     assert [r.heuristic_score for r in clip.rows] == [c.score for c in heuristic.candidates]
     assert [r.heuristic_confidence for r in clip.rows] == [c.confidence for c in heuristic.candidates]
+
+
+def test_beepless_slices_leave_the_beep_out_and_drop_a_short_remainder() -> None:
+    m = _script()
+    sr = 1000
+    audio = np.arange(10 * sr, dtype=np.float32)
+    parts = m.beepless_slices(audio, sr, beep_s=5.0)
+    assert parts["before"][-1] == 5 * sr - int(m.BEEPLESS_BEFORE_S * sr) - 1
+    assert parts["after"][0] == 5 * sr + int(m.BEEPLESS_AFTER_S * sr)
+    # A beep 1 s in leaves too little before it to search.
+    assert set(m.beepless_slices(audio, sr, beep_s=1.0)) == {"after"}
+
+
+def test_a_beepless_windows_candidates_are_all_wrong() -> None:
+    m = _script()
+    detection = BeepDetection(
+        time=5.0, peak_amplitude=0.1, duration_ms=300.0, candidates=[_candidate(5.0), _candidate(0.0)]
+    )
+    nowhere = _entry().model_copy(update={"stem": "x#before", "ground_truth_in_clip": -1e6})
+    clip = m.clip_from_detection(nowhere, detection)
+    assert [r.positive for r in clip.rows] == [False, False] and not clip.reachable

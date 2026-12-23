@@ -1,6 +1,12 @@
 {
   "entries": [
     {
+      "id": "beep-tone-candidates",
+      "date": "2026-12-23",
+      "title": "Beep detection finds quiet beeps",
+      "body": "Beep detection now also looks for the timer's own tone. It finds a quiet beep, and one that starts right after a voice or a shot."
+    },
+    {
       "id": "create-says-why",
       "date": "2026-12-20",
       "title": "New match says what is missing",
