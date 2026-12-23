@@ -173,6 +173,7 @@ stage-shots-hostfinalen-xi-2026-stage2-s97dcec94-apple-iphone17promax.wav
 stage-shots-hostfinalen-xi-2026-stage2-s97dcec94.wav
 stage-shots-hostfinalen-xi-2026-stage3-s0fe3d797.wav
 stage-shots-hostfinalen-xi-2026-stage3-s36ed6e4e-apple-iphone17pro.wav
+stage-shots-hostfinalen-xi-2026-stage3-s36ed6e4e-samsung.wav
 stage-shots-hostfinalen-xi-2026-stage3-s36ed6e4e.wav
 stage-shots-hostfinalen-xi-2026-stage3-s97dcec94.wav
 stage-shots-hostfinalen-xi-2026-stage4-s0fe3d797-apple-iphone17promax.wav
