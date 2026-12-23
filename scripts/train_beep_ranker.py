@@ -119,10 +119,16 @@ BEEPLESS_BEFORE_S = 0.15
 BEEPLESS_AFTER_S = 1.0
 BEEPLESS_MIN_S = 1.5
 # Windows cut as beepless that hold a timer all the same (another bay's, or a
-# start before this one): their winner is a strong line of 0.5 to 0.7 s that
-# the ranker gives 0.96 or more, and on Blacksmith Handgun Open 3 three
-# cameras hear it. Judged from the candidates' features, not by ear. Teaching
+# start before this one): their winner is a strong line (45 to 125x its
+# neighbours, 0.5 to 0.7 s where the cut does not shorten it) at a frequency
+# 300 to 450 Hz off the stage's own timer. Judged from the candidates'
+# features, not by ear, and picked because the head trusted them. Teaching
 # the head that these are no beep cost 17 trusted real beeps out of fold.
+#
+# They are still a wrong beep for the stage: the shipped detector puts four
+# of the five at 0.97 or more (0.979, 0.963, 0.988, 0.992, 0.977). Nothing in
+# one window tells another bay's timer from the stage's; that takes the
+# window (docs/METHODOLOGY.md, "Beep detection").
 BEEPLESS_HOLDS_A_TIMER = frozenset(
     {
         "stage-shots-blacksmith-handgun-open-2026-stage3-s0fe3d797#after",
@@ -151,7 +157,8 @@ def collect_beepless(manifest_path: Path = MANIFEST_PATH, fixtures_dir: Path = F
     that did not hear the timer, a take window that missed the stage), and
     every labelled clip holds a beep, so without these the confidence head
     never sees a winner that should not be trusted: fitted on the clips alone
-    it put 53 of 563 such winners at 0.97 or more out of fold (PR #1804). They
+    it put 53 of 563 such winners at 0.97 or more out of fold (PR #1804, before
+    the five windows above were left out; 552 have a candidate now). They
     train and test
     the head only; the ranker still learns from clips that hold a beep.
     """

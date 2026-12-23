@@ -411,3 +411,21 @@ def test_a_candidate_on_a_tone_carries_its_line_and_one_on_a_click_none() -> Non
     assert by_time[2] is not None and by_time[2].tone_line == 1.0
     assert by_time[2].log_line_prominence > 3 and by_time[2].line_duration_s == pytest.approx(0.4, abs=0.1)
     assert by_time[3] is not None and by_time[3].tone_line == 0.0
+
+
+def test_a_tonal_line_shorter_than_the_shortest_run_is_no_candidate() -> None:
+    from splitsmith.beep import detect as beep_detect
+    from splitsmith.beep.tone import ToneLine
+
+    sr = 48000
+    rng = np.random.default_rng(6)
+    audio = _tone_at(4.0, sr, 2.0, 0.5) + 0.001 * rng.standard_normal(4 * sr).astype(np.float32)
+    config = BeepDetectConfig()
+    bands = beep_detect._bands(audio, sr, config)
+
+    def runs(duration_s: float) -> list:
+        line = ToneLine(start_s=2.0, hz=2800.0, duration_s=duration_s, prominence=50.0)
+        return beep_detect._tone_line_runs(bands, sr, config, [(line, 2.0)], [])
+
+    assert len(runs(0.30)) == 1
+    assert runs(0.12) == []  # under min_duration_ms (150)
