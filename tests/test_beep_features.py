@@ -10,7 +10,7 @@ import pytest
 
 from splitsmith.beep.calibration import load_manifest
 from splitsmith.beep.detect import _candidate_runs, detect_beep, load_audio
-from splitsmith.beep.features import FEATURE_NAMES, candidate_features, feature_vector
+from splitsmith.beep.features import FEATURE_NAMES, candidate_features, feature_vector, with_tone_line
 from splitsmith.config import BeepCandidate, BeepDetectConfig, BeepFeatures
 
 SR = 48_000
@@ -98,7 +98,8 @@ def test_detect_beep_attaches_the_features_candidate_features_computes() -> None
     direct call on the same run returns, for every candidate."""
     entry = load_manifest(FIXTURES / "beep_calibration" / "manifest.yaml").fixtures[1]
     audio, sr = load_audio(FIXTURES / entry.clip_wav)
-    config = BeepDetectConfig(top_n_candidates=1000)
+    # Runs only: a tonal-line candidate has no run of ``_candidate_runs``.
+    config = BeepDetectConfig(top_n_candidates=1000, tone_candidates=False)
 
     detection = detect_beep(audio, sr, config)
     runs = _candidate_runs(audio, sr, config)
@@ -110,7 +111,8 @@ def test_detect_beep_attaches_the_features_candidate_features_computes() -> None
     assert len(detection.candidates) == len(runs) == len(by_identity) > 1
     for candidate in detection.candidates:
         run = by_identity[(candidate.peak_amplitude, candidate.duration_ms)]
-        assert candidate.features == candidate_features(
+        # The line features are filled in from the candidate's time afterwards.
+        assert with_tone_line(candidate.features, None) == candidate_features(
             run.audio,
             sr,
             run_start=run.start,

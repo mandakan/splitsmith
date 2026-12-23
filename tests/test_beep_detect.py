@@ -356,3 +356,58 @@ def test_silence_saturation_bounds_the_ranking_term(fixtures_dir: Path) -> None:
     # A raw silence_score well above the saturation scale is what used to blow
     # the product up; confirm at least one candidate is in that regime.
     assert max(c.silence_score for c in result.candidates) > BeepDetectConfig().silence_saturation_scale
+
+
+def _tone_at(seconds: float, sr: int, start: float, amplitude: float, hz: float = 2800.0) -> np.ndarray:
+    t = np.arange(int(seconds * sr)) / sr
+    out = np.zeros_like(t, dtype=np.float32)
+    on = (t >= start) & (t < start + 0.4)
+    out[on] = amplitude * np.sin(2 * np.pi * hz * t[on])
+    return out
+
+
+def test_a_beep_that_follows_a_voice_without_a_gap_is_a_candidate() -> None:
+    """#949 defect 2: hiss runs straight into the tone, so the two are one
+    loud run whose rise foot is the hiss's. The tone's own line still starts
+    at the tone."""
+    sr = 48000
+    rng = np.random.default_rng(3)
+    audio = _tone_at(4.0, sr, 2.0, 0.5)
+    audio[int(1.4 * sr) : int(2.0 * sr)] += 0.2 * rng.standard_normal(int(0.6 * sr)).astype(np.float32)
+    audio += 0.001 * rng.standard_normal(audio.size).astype(np.float32)
+
+    with_lines = detect_beep(audio, sr, BeepDetectConfig(top_n_candidates=50))
+    assert min(abs(c.time - 2.0) for c in with_lines.candidates) < 0.015
+    assert with_lines.time == pytest.approx(2.0, abs=0.015)
+
+    runs_only = detect_beep(audio, sr, BeepDetectConfig(top_n_candidates=50, tone_candidates=False))
+    assert min(abs(c.time - 2.0) for c in runs_only.candidates) > 0.1
+
+
+def test_a_beep_too_quiet_for_the_cutoff_is_a_candidate() -> None:
+    """#1737: steady noise sets the cutoff above the tone's level, so no run
+    forms ("no beep candidate of >=150 ms above cutoff"). The tone still
+    stands over its neighbouring frequencies."""
+    sr = 48000
+    rng = np.random.default_rng(4)
+    audio = _tone_at(4.0, sr, 2.0, 0.03) + 0.02 * rng.standard_normal(4 * sr).astype(np.float32)
+
+    with pytest.raises(BeepNotFoundError):
+        detect_beep(audio, sr, BeepDetectConfig(tone_candidates=False))
+    found = detect_beep(audio, sr, BeepDetectConfig())
+    assert found.time == pytest.approx(2.0, abs=0.015)
+
+
+def test_a_candidate_on_a_tone_carries_its_line_and_one_on_a_click_none() -> None:
+    sr = 48000
+    rng = np.random.default_rng(5)
+    audio = _tone_at(4.0, sr, 2.0, 0.5) + 0.001 * rng.standard_normal(4 * sr).astype(np.float32)
+    n = int(0.3 * sr)
+    audio[int(3.0 * sr) : int(3.0 * sr) + n] += 0.5 * rng.standard_normal(n).astype(np.float32)
+    by_time = {
+        round(c.time): c.features
+        for c in detect_beep(audio, sr, BeepDetectConfig(top_n_candidates=50)).candidates
+    }
+    assert by_time[2] is not None and by_time[2].tone_line == 1.0
+    assert by_time[2].log_line_prominence > 3 and by_time[2].line_duration_s == pytest.approx(0.4, abs=0.1)
+    assert by_time[3] is not None and by_time[3].tone_line == 0.0

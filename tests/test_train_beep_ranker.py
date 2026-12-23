@@ -84,7 +84,8 @@ def test_rows_carry_features_and_the_heuristic_ranking() -> None:
         time=1.0, peak_amplitude=0.1, duration_ms=300.0, candidates=[_candidate(1.0, 0.7)]
     )
     [row] = m.clip_from_detection(_entry(), detection).rows
-    assert row.features == [0.7] * 7
+    # A candidate stored before the line features reads them as 0.
+    assert row.features == [0.7] * 7 + [0.0] * 3
     assert (row.heuristic_score, row.heuristic_confidence) == (0.7, 0.5)
     assert row.group == "tallmilan-2026"
 

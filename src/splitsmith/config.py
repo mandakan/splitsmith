@@ -156,6 +156,13 @@ class BeepFeatures(BaseModel):
     peak_over_global: float
     spectral_flatness: float
     log_spectral_prominence: float
+    # The tonal line starting at the candidate's time
+    # (``beep.features.with_tone_line``): 1 when there is one, the log of how
+    # far it stands over its neighbouring frequencies, and how long it holds,
+    # seconds. All 0 with no line, and on candidates stored before these.
+    tone_line: float = 0.0
+    log_line_prominence: float = 0.0
+    line_duration_s: float = 0.0
 
 
 class BeepCandidate(BaseModel):
@@ -302,7 +309,7 @@ class BeepRankerConfig(BaseModel):
     """
 
     ranker: Literal["learned", "heuristic"] = "learned"
-    model_version: str = "beep-ranker-lr-4a15dc5d"
+    model_version: str = "beep-ranker-lr-d693b0b5"
     features: tuple[str, ...] = (
         "log_silence",
         "tonal_ratio",
@@ -311,37 +318,49 @@ class BeepRankerConfig(BaseModel):
         "peak_over_global",
         "spectral_flatness",
         "log_spectral_prominence",
+        "tone_line",
+        "log_line_prominence",
+        "line_duration_s",
     )
     mean: tuple[float, ...] = (
-        0.50836655,
-        0.77811538,
-        296.53426334,
-        3.73086349,
-        0.57989191,
-        0.35832228,
-        4.65109123,
+        0.43414705,
+        0.77481322,
+        289.38661417,
+        3.55685629,
+        0.49895646,
+        0.29499913,
+        5.43898626,
+        0.35564304,
+        1.16169203,
+        0.14076352,
     )
     scale: tuple[float, ...] = (
-        1.27775948,
-        0.09752592,
-        157.57188662,
-        0.78956689,
-        0.25583307,
-        0.17364072,
-        3.50127623,
+        1.40372357,
+        0.11492148,
+        145.64334416,
+        1.1522011,
+        0.29775592,
+        0.19309437,
+        3.73728458,
+        0.47870771,
+        1.71512387,
+        0.22201824,
     )
     coef: tuple[float, ...] = (
-        0.02181628,
-        0.64565341,
-        0.41730233,
-        -0.32296418,
-        0.40136711,
-        1.71163268,
-        4.43937241,
+        0.23750415,
+        0.79428603,
+        0.09857485,
+        -0.08647722,
+        0.21084531,
+        2.62278996,
+        3.84572678,
+        -0.48191979,
+        1.09027923,
+        1.17679037,
     )
-    intercept: float = -2.8992192
-    head_coef: tuple[float, float] = (0.37122929, 0.50651822)
-    head_intercept: float = -2.62298459
+    intercept: float = -3.62124454
+    head_coef: tuple[float, float] = (0.22049562, 1.01258853)
+    head_intercept: float = -2.35099977
 
     @model_validator(mode="after")
     def _shapes_match_the_features(self) -> BeepRankerConfig:
@@ -454,6 +473,18 @@ class BeepDetectConfig(BaseModel):
     # some timers sit outside the fixed band. A candidate with no tonal line
     # keeps its rise foot. ``False`` is the old leading edge.
     tone_onset: bool = True
+    # Also take a candidate at the start of every sustained tonal line in
+    # the search window that no run's time is already at
+    # (``beep_tone.tone_lines``): a beep too quiet for the cutoff, or inside
+    # another sound's run (#949 defect 2). ``False`` is runs only.
+    tone_candidates: bool = True
+    # A line makes a candidate of its own only when it stands this far over
+    # its neighbouring frequencies. A voice or a ring holds a line at 4 to 7x
+    # and would otherwise turn "no beep here" into a weak candidate; the
+    # quietest beeps the lines recovered stand at 8 to 10x. On the corpus 8
+    # ranks as well as no floor with a quarter fewer candidates, and 12
+    # loses three beeps.
+    tone_candidate_min_prominence: float = 8.0
     # How candidates are ranked and how confident the winner is (#949).
     ranker: BeepRankerConfig = Field(default_factory=BeepRankerConfig)
 

@@ -9,9 +9,11 @@ arrays in, numbers out, no I/O."""
 from __future__ import annotations
 
 import base64
+from typing import NamedTuple
 
 import numpy as np
 from pydantic import BaseModel
+from scipy.ndimage import median_filter
 from scipy.signal import butter, sosfiltfilt, stft
 
 from .. import rise_foot
@@ -43,6 +45,11 @@ _ONSET_SUSTAIN_S = 0.1
 _ONSET_SHARE = 0.8
 _ONSET_REACH_S = 0.3
 _ONSET_KEEP_S = 0.04
+# Lines over a whole buffer (tone_lines): the corpus's timers and their
+# harmonics, and how long a line must hold: the detector's shortest run.
+_LINES_LO_HZ = 1500.0
+_LINES_HI_HZ = 7000.0
+_LINES_SUSTAIN_S = 0.15
 
 
 class Spectrogram(BaseModel):
@@ -199,6 +206,106 @@ def tone_onset(audio: np.ndarray, sr: int, near_s: float) -> float | None:
     if off is not None and abs(off) <= _ONSET_KEEP_S * 1000:
         return onset + off / 1000.0
     return onset
+
+
+class ToneLine(NamedTuple):
+    """A sustained tonal line: where it starts, its frequency and how long it
+    lasts, seconds and Hz."""
+
+    start_s: float
+    hz: float
+    duration_s: float
+    # How far the line stands over its neighbours, the median of its first
+    # ``_LINES_SUSTAIN_S``.
+    prominence: float
+
+
+def tone_lines(audio: np.ndarray, sr: int) -> list[ToneLine]:
+    """Every start of a sustained tonal line in ``audio``, in time order.
+
+    A line is a frequency within ``_LINES_LO_HZ`` to ``_LINES_HI_HZ`` that
+    stands ``_LINE_PROMINENCE``x over its +-300 Hz neighbours for
+    ``_ONSET_SHARE`` of ``_LINES_SUSTAIN_S``: :func:`_line_onset`'s rule,
+    asked of every frequency over the whole buffer instead of one frequency
+    near one time. Starts within ``_ONSET_KEEP_S`` of each other (a tone's
+    neighbouring bins and its harmonics) are one line, reported at its most
+    prominent frequency, and a line that starts while one at least as
+    prominent is sounding is dropped.
+
+    This finds a timer by what it is, a pure tone, where the detector's
+    runs find it by loudness in a 3 kHz wide band: a quiet beep under the
+    loudness cutoff still makes a line, and a beep that follows a voice or
+    a shot without a gap starts a line inside the one loud run (#949,
+    defect 2)."""
+    hop = int(_ONSET_HOP_S * sr)
+    if len(audio) < _ONSET_NPERSEG or hop < 1:
+        return []
+    f, t, z = stft(audio, fs=sr, nperseg=_ONSET_NPERSEG, noverlap=_ONSET_NPERSEG - hop, boundary=None)
+    m = np.abs(z).astype(np.float32)
+    step = f[1] - f[0]
+    k = max(3, int(round(300 / step)))
+    keep = np.flatnonzero((f >= _LINES_LO_HZ) & (f <= _LINES_HI_HZ))
+    if keep.size == 0 or keep[0] - k < 0 or keep[-1] + k >= len(f):
+        return []
+    sub = m[keep[0] - k : keep[-1] + k + 1]
+    # Each bin against the median of its neighbours, the line's own five bins
+    # left out; the line is the loudest of the bin and its two neighbours.
+    footprint = np.ones((2 * k + 1, 1), dtype=bool)
+    footprint[k - 2 : k + 3] = False
+    neigh = median_filter(sub, footprint=footprint, mode="nearest")[k : k + keep.size]
+    line = np.maximum(np.maximum(sub[:-2], sub[1:-1]), sub[2:])[k - 1 : k - 1 + keep.size]
+    ratio = line / (neigh + 1e-12)
+    present = ratio > _LINE_PROMINENCE
+    n = max(1, int(round(_LINES_SUSTAIN_S / _ONSET_HOP_S)))
+    if present.shape[1] <= n:
+        return []
+    csum = np.concatenate([np.zeros((keep.size, 1), dtype=np.int32), np.cumsum(present, axis=1)], axis=1)
+    share = (csum[:, n:] - csum[:, :-n]) / n  # of the n columns from each one on
+    held = present[:, : share.shape[1]] & (share >= _ONSET_SHARE)
+    starts: list[tuple[float, float, float, float]] = []  # start, strength, hz, duration
+    for row in np.flatnonzero(held.any(axis=1)):
+        cols = np.flatnonzero(held[row])
+        for i in cols[np.concatenate([[True], np.diff(cols) > n])]:
+            j = int(i)
+            while j < share.shape[1] and share[row, j] >= 0.5:
+                j += 1
+            starts.append(
+                (
+                    # The tone entered the first window holding the line about
+                    # a quarter window before its centre (as _line_onset).
+                    float(t[i]) - _ONSET_NPERSEG / (4 * sr),
+                    float(np.median(ratio[row, i : i + n])),
+                    float(f[keep[row]]),
+                    (j - int(i)) * _ONSET_HOP_S + _LINES_SUSTAIN_S / 2,
+                )
+            )
+    starts.sort()
+    groups: list[list[tuple[float, float, float, float]]] = []
+    for s in starts:
+        if groups and s[0] - groups[-1][-1][0] <= _ONSET_KEEP_S:
+            groups[-1].append(s)
+        else:
+            groups.append([s])
+    found = []
+    for g in groups:
+        best = max(g, key=lambda s: s[1])
+        found.append(
+            ToneLine(
+                start_s=max(0.0, best[0]), hz=best[2], duration_s=max(s[3] for s in g), prominence=best[1]
+            )
+        )
+    # A line that starts while one at least as prominent is sounding is a
+    # partial joining that tone (the beep-test timer's 1.9 kHz line comes in
+    # 60 ms after its 3.1 kHz one), not a new sound. A beep that starts
+    # during a weaker line (a voice, a ring) stays.
+    return [
+        b
+        for b in found
+        if not any(
+            a is not b and a.start_s < b.start_s <= a.start_s + a.duration_s and a.prominence >= b.prominence
+            for a in found
+        )
+    ]
 
 
 def band_pass(audio: np.ndarray, sr: int, lo_hz: float, hi_hz: float) -> np.ndarray:
