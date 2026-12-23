@@ -121,8 +121,9 @@ BEEPLESS_MIN_S = 1.5
 # Windows cut as beepless that hold a timer all the same (another bay's, or a
 # start before this one): their winner is a strong line (45 to 125x its
 # neighbours, 0.5 to 0.7 s where the cut does not shorten it) at a frequency
-# 300 to 450 Hz off the stage's own timer. Judged from the candidates'
-# features, not by ear, and picked because the head trusted them. Teaching
+# 300 to 450 Hz off the stage's own timer. Picked from the candidates'
+# features because the head trusted them, then confirmed by ear (the owner
+# heard another bay's timer in all five, 2026-12-23). Teaching
 # the head that these are no beep cost 17 trusted real beeps out of fold.
 #
 # They are still a wrong beep for the stage: the shipped detector puts four
