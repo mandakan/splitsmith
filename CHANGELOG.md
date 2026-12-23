@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.91.0](https://github.com/mandakan/splitsmith/compare/v0.90.1...v0.91.0) (2026-12-23)
+
+
+### Features
+
+* **beep:** take candidates from the timer's tonal line ([#1804](https://github.com/mandakan/splitsmith/issues/1804)) ([0690f6d](https://github.com/mandakan/splitsmith/commit/0690f6d699fbb2f5a29ee44a1a9e8e6ba59b6064))
+
 ## [0.90.1](https://github.com/mandakan/splitsmith/compare/v0.90.0...v0.90.1) (2026-12-20)
 
 
