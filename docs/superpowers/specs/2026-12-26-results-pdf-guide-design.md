@@ -1,7 +1,6 @@
 # When Scoreboard cannot help: guide the user to the results PDF
 
-Date: 2026-12-26. Direction approved in conversation by the owner. This
-document waits for approval before anything is built.
+Date: 2026-12-26. Approved by the owner.
 
 ## Intent
 
