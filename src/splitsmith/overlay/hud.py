@@ -318,15 +318,16 @@ LEGACY_OVERLAY_SETTINGS: dict[str, Any] = overlay_settings(
 
 
 def speed_tiers(shots: Sequence[TileShot]) -> list[SpeedTier | None]:
-    """Each shot's tier against this stage's median for its class."""
+    """Each shot's tier against this stage's median for its class. A make-up
+    has no tier and moves no median."""
     by_class: dict[str, list[float]] = {}
     for shot in shots:
-        if shot.interval_class in TIERED_CLASSES:
+        if shot.interval_class in TIERED_CLASSES and not shot.makeup:
             by_class.setdefault(shot.interval_class, []).append(shot.split)
     medians = {cls: median(values) for cls, values in by_class.items() if len(values) >= MIN_CLASS_SHOTS}
     tiers: list[SpeedTier | None] = []
     for shot in shots:
-        middle = medians.get(shot.interval_class) if shot.interval_class else None
+        middle = medians.get(shot.interval_class) if shot.interval_class and not shot.makeup else None
         if middle is None or middle <= 0:
             tiers.append(None)
             continue

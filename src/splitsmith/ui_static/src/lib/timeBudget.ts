@@ -22,7 +22,13 @@ import type { ChipTick } from "@/components/ui/Chip";
 import type { CoachIntervalClass, CoachMatchDistributions, CoachShot, StageEvent } from "@/lib/api";
 import { confirmedEvents, drawParts } from "@/lib/events";
 
-export type BudgetClass = CoachIntervalClass | "unclassified";
+export type BudgetClass = CoachIntervalClass | "makeup" | "unclassified";
+
+/** Where a shot's gap is counted: a shot marked a make-up is one whatever its
+ *  class, since its gap is the cost of repairing a hit. */
+export function budgetClass(shot: Pick<CoachShot, "interval_class" | "makeup">): BudgetClass {
+  return shot.makeup ? "makeup" : (shot.interval_class ?? "unclassified");
+}
 
 /** Taxonomy order, draw first: the order the bar and the rows use. */
 export const BUDGET_ORDER: BudgetClass[] = [
@@ -32,6 +38,7 @@ export const BUDGET_ORDER: BudgetClass[] = [
   "split",
   "reload",
   "activation",
+  "makeup",
   "unclassified",
 ];
 
@@ -42,6 +49,7 @@ export const BUDGET_LABEL: Record<BudgetClass, string> = {
   split: "Fire",
   reload: "Reload",
   activation: "Activation",
+  makeup: "Make-up",
   unclassified: "Unclassified",
 };
 
@@ -53,6 +61,7 @@ export const BUDGET_TICK: Record<BudgetClass, ChipTick> = {
   split: "fire",
   reload: "reload",
   activation: "activation",
+  makeup: "makeup",
   unclassified: "muted",
 };
 
@@ -155,7 +164,7 @@ function baseline(
   distributions: CoachMatchDistributions | null,
   cls: BudgetClass,
 ): { mean_s: number | null; median_s: number | null } | null {
-  if (!distributions || cls === "unclassified") return null;
+  if (!distributions || cls === "unclassified" || cls === "makeup") return null;
   if (cls === "first_shot") {
     const v = (distributions.first_shot_seconds ?? []).filter((x) => Number.isFinite(x)).sort((a, b) => a - b);
     if (v.length === 0) return null;
@@ -185,7 +194,7 @@ export function timeBudget(
   const acc = new Map<BudgetClass, { seconds: number; count: number; outliers: BudgetOutlier[] }>();
   const ordered = [...shots].sort((a, b) => a.time_from_beep - b.time_from_beep);
   ordered.forEach((s, i) => {
-    const own: BudgetClass = s.interval_class ?? "unclassified";
+    const own = budgetClass(s);
     // The draw is the timer's, whole; every later gap gives the regions
     // inside it their seconds first.
     const shares =

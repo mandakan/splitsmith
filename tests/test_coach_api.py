@@ -16,6 +16,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from splitsmith.audit_revision import audit_revision
+from splitsmith.config import StageRounds
 from splitsmith.events import SEED_VERSION
 from splitsmith.match_project import MatchProject, StageEntry, StageVideo
 from splitsmith.ui.server import create_app
@@ -1556,3 +1557,29 @@ def test_an_unreadable_shot_time_is_left_out_not_a_500(tmp_path: Path, query: st
     again = client.get(f"{base}/shooters/me/stages/1/coach{query}")
     assert again.status_code == 200, again.text
     assert audit_file.read_bytes() == settled
+
+
+def test_patch_marks_and_clears_a_makeup(tmp_path: Path) -> None:
+    client, audit_file, base = _bootstrap(tmp_path)
+    url = f"{base}/shooters/me/stages/1/shots/3/coach"
+    marked = client.patch(url, json={"makeup": True})
+    assert marked.status_code == 200, marked.text
+    assert [s["makeup"] for s in marked.json()["shots"]] == [False, False, True, False]
+    assert _read(audit_file)["shots"][2]["makeup"] is True
+    # Another field's patch leaves the mark alone; False drops the key.
+    client.patch(url, json={"improvement_flag": True})
+    assert _read(audit_file)["shots"][2]["makeup"] is True
+    client.patch(url, json={"makeup": False})
+    assert "makeup" not in _read(audit_file)["shots"][2]
+
+
+def test_get_coach_hints_a_makeup_only_over_the_stage_minimum(tmp_path: Path) -> None:
+    client, audit_file, base = _bootstrap(tmp_path)
+    _write_shots(audit_file, [1500, 1700, 2600, 2800, 3300, 4200, 4400])
+    shooter_root = audit_file.parent.parent
+    for expected, hinted in ((6, [5]), (7, [])):
+        project = MatchProject.load(shooter_root)
+        project.stages[0].stage_rounds = StageRounds(expected=expected)
+        project.save(shooter_root)
+        body = client.get(f"{base}/shooters/me/stages/1/coach").json()
+        assert [s["shot_number"] for s in body["shots"] if s["makeup_hint"]] == hinted

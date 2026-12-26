@@ -19,7 +19,7 @@ import { useEffect, useRef } from "react";
 import { Chip, type ChipTick } from "@/components/ui/Chip";
 import { Label } from "@/components/ui/Label";
 import type { CoachIntervalClass, CoachShot } from "@/lib/api";
-import { INTERVAL_LABEL, type TierBaselines, gapTier } from "@/lib/splits";
+import { INTERVAL_LABEL, type TierBaselines, shotTier } from "@/lib/splits";
 import { cn } from "@/lib/utils";
 
 interface SplitsListProps {
@@ -74,11 +74,11 @@ export function SplitsList({ shots, activeShotNumber, onSeek, isPlaying, baselin
       </div>
       <div ref={listRef}>
         {shots.map((shot) => {
-          const tier = gapTier(shot.split, shot.interval_class, baselines);
+          const tier = shotTier(shot, baselines);
           const active = activeShotNumber === shot.shot_number;
           const chip = (
-            <Chip tick={shot.interval_class ? TICK[shot.interval_class] : "muted"}>
-              {shot.interval_class ? INTERVAL_LABEL[shot.interval_class] : "Classify"}
+            <Chip tick={shot.makeup ? "makeup" : shot.interval_class ? TICK[shot.interval_class] : "muted"}>
+              {shot.makeup ? "Make-up" : shot.interval_class ? INTERVAL_LABEL[shot.interval_class] : "Classify"}
             </Chip>
           );
           return (

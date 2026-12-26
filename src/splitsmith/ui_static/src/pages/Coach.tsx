@@ -46,7 +46,7 @@ import {
 import { reviewFigures } from "@/lib/coachReview";
 import { useMatchHref } from "@/lib/matchHref";
 import { stageLinkSearch } from "@/lib/stageLink";
-import { INTERVAL_LABEL, baselinesFromMatchDistributions, gapTier, statisticSplits } from "@/lib/splits";
+import { INTERVAL_LABEL, baselinesFromMatchDistributions, shotTier, statisticSplits } from "@/lib/splits";
 import { hueSwatch } from "@/components/ui/chipTicks";
 import { BUDGET_LABEL, BUDGET_TICK, matchBudget, timeBudget } from "@/lib/timeBudget";
 import { useStageWorkspace, deriveStageView } from "@/lib/useStageWorkspace";
@@ -178,7 +178,7 @@ function CoachMatchInner({ slug }: { slug: string }) {
           const splits = statisticSplits(coach.shots);
           const buckets = { quick: 0, typical: 0, long: 0 };
           for (const shot of coach.shots) {
-            const tier = gapTier(shot.split, shot.interval_class, baselines);
+            const tier = shotTier(shot, baselines);
             if (tier) buckets[tier.label] += 1;
           }
           for (const shot of coach.shots) {
@@ -332,7 +332,7 @@ function CoachMatchInner({ slug }: { slug: string }) {
           );
         })}
         <div className="flex flex-wrap items-center gap-4 border-t border-rule px-3.5 py-2 text-sm text-muted">
-          {(["first_shot", "movement", "transition", "split", "reload", "activation", "unclassified"] as const).map((c) => (
+          {(["first_shot", "movement", "transition", "split", "reload", "activation", "makeup", "unclassified"] as const).map((c) => (
             <span key={c} className="inline-flex items-center gap-1.5">
               <i aria-hidden className={hueSwatch(BUDGET_TICK[c])} />
               {BUDGET_LABEL[c]}

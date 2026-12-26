@@ -7,6 +7,7 @@ import { timeBudget } from "@/lib/timeBudget";
 import { CoachShotTable } from "./CoachShotTable";
 import { EventCard } from "./EventCard";
 import { EventList } from "./EventList";
+import { ShotIntervalCard } from "./ShotIntervalCard";
 import { ReviewShotList } from "./ReviewShotList";
 import { TimeBudgetBar } from "./TimeBudgetBar";
 import { TimeBudgetCard } from "./TimeBudgetCard";
@@ -65,7 +66,32 @@ describe("ReviewShotList", () => {
   });
 });
 
+describe("ShotIntervalCard", () => {
+  it("marks and unmarks a make-up, and asks when it looks like one", () => {
+    const onMakeup = vi.fn();
+    const props = { tier: null, onClassify: vi.fn(), onMakeup };
+    const { rerender } = render(<ShotIntervalCard {...props} shot={shot(3, 3, 0.6, "split", { makeup_hint: true })} />);
+    expect(screen.getByText(/Was this one\?/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Mark make-up" }));
+    expect(onMakeup).toHaveBeenLastCalledWith(true);
+    rerender(<ShotIntervalCard {...props} shot={shot(3, 3, 0.6, "split", { makeup: true })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Marked make-up", pressed: true }));
+    expect(onMakeup).toHaveBeenLastCalledWith(false);
+    rerender(<ShotIntervalCard {...props} shot={shot(1, 1, 1, "first_shot")} />);
+    expect(screen.queryByRole("button", { name: /make-up/i })).toBeNull();
+  });
+});
+
 describe("CoachShotTable", () => {
+  it("shows a make-up instead of its class, and asks on a likely one", () => {
+    const list = [SHOTS[0], shot(2, 2.2, 0.2, "split", { makeup: true }), shot(3, 2.8, 0.6, "split", { makeup_hint: true })];
+    render(<CoachShotTable shots={list} activeShotNumber={null} baselines={null} onSelect={vi.fn()} />);
+    const rows = within(screen.getByRole("region", { name: "Shots" })).getAllByRole("button");
+    expect(within(rows[1]).getByText("Make-up")).toBeInTheDocument();
+    expect(within(rows[1]).queryByText("Fire")).toBeNull();
+    expect(within(rows[2]).getByText("Make-up?")).toBeInTheDocument();
+  });
+
   it("renders every shot with its chip and note, marks the active row, selects on click", () => {
     const onSelect = vi.fn();
     render(<CoachShotTable shots={SHOTS} activeShotNumber={2} baselines={null} onSelect={onSelect} />);

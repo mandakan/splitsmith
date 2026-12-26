@@ -140,6 +140,7 @@
    * timeline, where no region is drawn. Not red: red is the brand, the
    * draw interval class and the slow split; violet is the transition. */
   --color-draw:         #F472B6;
+  --color-makeup:       #7C9BFF;
 
   /* Stage status taxonomy -- six tiers, aliased to the existing palette so
    * the meaning is encoded in the token name (not the underlying color).
@@ -627,6 +628,9 @@
   background-image:
     repeating-linear-gradient(45deg, rgb(0 0 0 / 0.38) 0 1.5px, transparent 1.5px 6px),
     repeating-linear-gradient(-45deg, rgb(0 0 0 / 0.38) 0 1.5px, transparent 1.5px 6px);
+}
+@utility hue-bars {
+  background-image: repeating-linear-gradient(90deg, rgb(0 0 0 / 0.42) 0 1.5px, transparent 1.5px 5px);
 }
 @utility hue-lines {
   background-image: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.42) 0 1.5px, transparent 1.5px 5px);

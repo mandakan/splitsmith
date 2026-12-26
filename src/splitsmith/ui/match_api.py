@@ -1803,6 +1803,7 @@ def get_stage_compare(request: Request, stage_number: int) -> CompareStageRespon
                                 time_after_beep=float(t) - float(audit_beep),
                                 source=("manual" if shot.get("source") == "manual" else "detected"),
                                 interval_class=(cls if cls in coach_module.COACH_INTERVAL_CLASSES else None),
+                                makeup=shot.get(coach_module.FIELD_MAKEUP) is True,
                             )
                         )
 

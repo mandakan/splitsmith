@@ -6,12 +6,12 @@
  */
 import { useEffect, useRef, type ReactNode } from "react";
 
+import { ShotClassChip } from "@/components/coach/ShotClassChip";
 import { Chip } from "@/components/ui/Chip";
 import { Label } from "@/components/ui/Label";
 import type { CoachShot } from "@/lib/api";
 import { nearestScrollTop } from "@/lib/breakdown";
-import { gapTier, type TierBaselines } from "@/lib/splits";
-import { BUDGET_LABEL, BUDGET_TICK } from "@/lib/timeBudget";
+import { shotTier, type TierBaselines } from "@/lib/splits";
 import { cn } from "@/lib/utils";
 
 export interface CoachShotTableProps {
@@ -74,7 +74,7 @@ export function CoachShotTable({
           </div>
           <div ref={ref} className={fill ? "relative min-h-0 flex-1 overflow-y-auto" : "max-h-[70vh] overflow-y-auto"}>
             {shots.map((shot) => {
-              const tier = gapTier(shot.split, shot.interval_class, baselines);
+              const tier = shotTier(shot, baselines);
               const active = shot.shot_number === activeShotNumber;
               return (
                 <button
@@ -91,8 +91,9 @@ export function CoachShotTable({
                   <span className="text-muted">{String(shot.shot_number).padStart(2, "0")}</span>
                   <span className="text-right">{shot.time_from_beep.toFixed(2)}</span>
                   <span className={cn("text-right font-medium", tier ? TIER_TEXT[tier.label] : "text-ink")}>{shot.split.toFixed(3)}</span>
-                  <span className="font-sans">
-                    {shot.interval_class ? <Chip tick={BUDGET_TICK[shot.interval_class]}>{BUDGET_LABEL[shot.interval_class]}</Chip> : null}
+                  <span className="flex min-w-0 flex-wrap items-center gap-1 font-sans">
+                    <ShotClassChip shot={shot} />
+                    {shot.makeup_hint ? <Chip tick="makeup">Make-up?</Chip> : null}
                   </span>
                   <span className="truncate font-sans text-muted" title={shot.coaching_note ?? undefined}>
                     {shot.improvement_flag ? <i aria-label="Flagged" className="mr-1.5 inline-block size-1.5 rounded-full bg-live align-middle" /> : null}

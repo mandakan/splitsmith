@@ -183,6 +183,13 @@ def test_coach_fields_remote_only_change_wins():
     assert s["interval_class"] == "draw" and s["coaching_note"] == "slow"
 
 
+def test_a_makeup_marked_on_one_side_survives_the_merge() -> None:
+    base = _audit([_shot(1), _shot(2)], [])
+    remote = _audit([_shot(1), _shot(2, makeup=True)], [])
+    r = merge_audit_doc(base, base, remote, local_ts=T_OLD, remote_ts=T_NEW, doc_key="k")
+    assert [s.get("makeup") for s in r.doc["shots"]] == [None, True]
+
+
 def test_coach_conflict_lww_and_shot_absent_from_remote_survives():
     base = _audit([_shot(1)], [])
     local = _audit([_shot(1, coaching_note="mine"), _shot(2)], [])

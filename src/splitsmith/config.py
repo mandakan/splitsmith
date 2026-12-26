@@ -116,6 +116,9 @@ class Shot(BaseModel):
     interval_class: IntervalClass | None = None
     interval_class_source: IntervalClassSource | None = None
     improvement_flag: bool = False
+    # The shot repaired an earlier hit (``coach.FIELD_MAKEUP``). Its gap is
+    # the cost of the repair, so no split statistic reads it.
+    makeup: bool = False
     coaching_note: str | None = None
 
     @property
@@ -755,6 +758,11 @@ class CoachAutoClassifyConfig(BaseModel):
     # beside it, a wrong guess is one tap to delete or relabel (spec
     # 2026-10-17).
     draw_movement_min_s: float = Field(default=2.00, gt=0.0)
+    # A gap counts as quick (the second shot of a pair) up to this many times
+    # the stage's lower-quartile gap. ``coach.likely_makeups`` looks for shots
+    # with no quick gap on either side. A guess the user confirms, so it only
+    # has to be useful, never right.
+    makeup_quick_factor: float = Field(default=1.50, gt=0.0)
 
 
 class DivisionCapacityConfig(BaseModel):

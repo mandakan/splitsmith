@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CoachIntervalClass } from "@/lib/api";
 
-import { statisticSplits, splitsFromTimeline } from "./splits";
+import { shotTier, statisticSplits, splitsFromTimeline } from "./splits";
 
 // Mirror of the Python tests for ``splitsmith.coach.statistic_splits``
 // (tests/test_coach_classify.py) - the two implementations share one
@@ -45,6 +45,24 @@ describe("statisticSplits", () => {
   });
 });
 
+describe("make-ups", () => {
+  it("are no split statistic, classified or not, and have no tier", () => {
+    const makeup = { split: 0.6, interval_class: "split" as const, makeup: true };
+    expect(statisticSplits([{ split: 0.2, interval_class: "split" }, makeup])).toEqual([0.2]);
+    expect(statisticSplits([{ split: 1.2, interval_class: null }, { split: 0.2, interval_class: null }, { ...makeup, interval_class: null }])).toEqual([0.2]);
+    const baselines = { split: { p25: 0.2, p75: 0.3, count: 9 } };
+    expect(shotTier(makeup, baselines)).toBeNull();
+    expect(shotTier({ ...makeup, makeup: false }, baselines)?.label).toBe("long");
+  });
+  it("keep their mark through the compare timeline", () => {
+    const pairs = splitsFromTimeline([
+      { time_after_beep: 1.5, interval_class: "first_shot" },
+      { time_after_beep: 2.1, interval_class: "split", makeup: true },
+    ]);
+    expect(statisticSplits(pairs)).toEqual([]);
+  });
+});
+
 describe("splitsFromTimeline", () => {
   it("pairs time-ordered gaps with each shot's class; first gap is the draw", () => {
     const pairs = splitsFromTimeline([
@@ -53,9 +71,9 @@ describe("splitsFromTimeline", () => {
       { time_after_beep: 4.4, interval_class: "reload" },
     ]);
     expect(pairs).toEqual([
-      { split: 1.5, interval_class: "first_shot" },
-      { split: expect.closeTo(0.3, 5), interval_class: "split" },
-      { split: expect.closeTo(2.6, 5), interval_class: "reload" },
+      { split: 1.5, interval_class: "first_shot", makeup: false },
+      { split: expect.closeTo(0.3, 5), interval_class: "split", makeup: false },
+      { split: expect.closeTo(2.6, 5), interval_class: "reload", makeup: false },
     ]);
   });
 

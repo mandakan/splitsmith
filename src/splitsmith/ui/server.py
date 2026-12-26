@@ -5551,6 +5551,8 @@ class CompareShotPoint(BaseModel):
     # Interval class from the audit doc (#781). Legacy docs are healed
     # in memory on read; junk values degrade to ``None``.
     interval_class: IntervalClass | None = None
+    # Marked a make-up: the client leaves it out of the split statistics.
+    makeup: bool = False
 
 
 class CompareShooterRecord(BaseModel):
@@ -6014,6 +6016,7 @@ class CoachShotPatchRequest(BaseModel):
     interval_class_source: IntervalClassSource | None = None
     clear_class: bool = False
     improvement_flag: bool | None = None
+    makeup: bool | None = None
     coaching_note: str | None = None
     clear_note: bool = False
     expected_version: int | None = None
@@ -8728,9 +8731,15 @@ def _build_coach_response(
     # never moves because Breakdown was opened and proposed something.
     # The response's ``events`` keep the proposals for Breakdown's lanes.
     confirmed_events = events_module.confirmed(stage_events)
+    makeup_hints = coach_module.likely_makeups(
+        [ms / 1000.0 for ms, _ in ordered],
+        expected_rounds=stg.stage_rounds.expected if stg.stage_rounds is not None else None,
+        marked=sum(1 for _, s in ordered if s.get(coach_module.FIELD_MAKEUP) is True),
+        config=cfg,
+    )
     coach_shots: list[dict[str, Any]] = []
     prev_ms: float | None = None
-    for ms, s in ordered:
+    for index, (ms, s) in enumerate(ordered):
         time_from_beep = ms / 1000.0
         gap_s: float | None
         if prev_ms is None:
@@ -8769,6 +8778,15 @@ def _build_coach_response(
                     False if current_share_request.get() else bool(s.get("improvement_flag", False))
                 ),
                 "coaching_note": (None if current_share_request.get() else s.get("coaching_note")),
+                # Public like the class: a share's figures must agree with
+                # the owner's, and both leave a make-up out of the splits.
+                "makeup": s.get(coach_module.FIELD_MAKEUP) is True,
+                # A question to the owner, so never on a share.
+                "makeup_hint": (
+                    index in makeup_hints
+                    and s.get(coach_module.FIELD_MAKEUP) is not True
+                    and not current_share_request.get()
+                ),
                 "stale": stale,
                 "reload_hint": reload_hint,
             }

@@ -9,7 +9,7 @@ import type { CoachIntervalClass } from "@/lib/api";
 import { BUDGET_LABEL, BUDGET_ORDER, BUDGET_TICK } from "@/lib/timeBudget";
 import { cn } from "@/lib/utils";
 
-const CLASSES = BUDGET_ORDER.filter((c): c is CoachIntervalClass => c !== "unclassified");
+const CLASSES = BUDGET_ORDER.filter((c): c is CoachIntervalClass => c !== "unclassified" && c !== "makeup");
 
 export function IntervalClassControl({
   value,

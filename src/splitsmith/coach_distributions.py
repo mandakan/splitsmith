@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 from .coach import (
     FIELD_INTERVAL_CLASS,
     FIELD_INTERVAL_CLASS_SOURCE,
+    FIELD_MAKEUP,
     classify_intervals_in_dicts,
     read_coach_fields,
 )
@@ -157,7 +158,8 @@ def _gaps_by_class_for_stage(
             continue
         gap = (ms - prev_ms) / 1000.0
         prev_ms = ms
-        if cls is None:
+        # A make-up is the cost of a hit, not a split or a transition.
+        if cls is None or s.get(FIELD_MAKEUP) is True:
             continue
         grouped.setdefault(cls, []).append((int(s.get("shot_number", 0)), gap))
     return grouped, first_shot_s

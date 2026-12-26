@@ -1999,6 +1999,17 @@
        }
       ],
       "title": "Interval Class Source"
+     },
+     "makeup": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Makeup"
      }
     },
     "title": "CoachShotPatchRequest",
@@ -2610,6 +2621,11 @@
       ],
       "title": "Interval Class"
      },
+     "makeup": {
+      "default": false,
+      "title": "Makeup",
+      "type": "boolean"
+     },
      "shot_number": {
       "title": "Shot Number",
       "type": "integer"
@@ -2629,6 +2645,7 @@
     },
     "required": [
      "interval_class",
+     "makeup",
      "shot_number",
      "source",
      "time_after_beep"

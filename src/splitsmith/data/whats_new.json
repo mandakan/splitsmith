@@ -1,6 +1,12 @@
 {
   "entries": [
     {
+      "id": "makeup-mark",
+      "date": "2026-12-26",
+      "title": "Mark make-up shots",
+      "body": "Select a shot in Breakdown and press Mark make-up. It leaves your split figures and gets its own part of the time budget. Likely ones say Make-up? in the shot list."
+    },
+    {
       "id": "results-pdf-guide",
       "date": "2026-12-26",
       "title": "Help when Scoreboard can't read a match",
