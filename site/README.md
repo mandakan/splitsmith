@@ -13,7 +13,9 @@ UI — see `docs/ux-redesign/06-design-system.md`.
   Order: hero, figures, videos, the loop, Looks, outputs, install,
   Hosted with the invite request form, detection. Features are told where
   they belong, never as a "new" list: visitors have not used it before. Hosted is invite-only,
-  so the primary action is the local install. The page reads with
+  so the primary action is the download: one row per kind of
+  computer (`/download/<file>`, `functions/download/`), the visitor's own
+  in red, and the terminal commands folded under "For developers". The page reads with
   JavaScript off: the reveal animation only applies under `html.js`, and
   the gallery falls back to its first page of tiles as plain links.
 - The Looks gallery is vanilla JS inline at the bottom of `index.html`:

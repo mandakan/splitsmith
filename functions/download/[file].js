@@ -44,3 +44,7 @@ export async function onRequestGet({ params }) {
     return redirect(RELEASES_PAGE, 0);
   }
 }
+
+// Some download managers and link checkers ask with HEAD first. Without this,
+// Pages answers them with the home page.
+export const onRequestHead = onRequestGet;
