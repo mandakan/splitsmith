@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.92.0](https://github.com/mandakan/splitsmith/compare/v0.91.0...v0.92.0) (2026-12-26)
+
+
+### Features
+
+* **create:** guide the user to the results PDF when Scoreboard cannot help ([#1811](https://github.com/mandakan/splitsmith/issues/1811)) ([c45f817](https://github.com/mandakan/splitsmith/commit/c45f8179fbac2480caeeb970d7f243af17a01541))
+
+
+### Bug Fixes
+
+* **export:** no hand-entered marker on stage times in videos ([#1809](https://github.com/mandakan/splitsmith/issues/1809)) ([2de8bfa](https://github.com/mandakan/splitsmith/commit/2de8bfa428ef8b54a2c96fb79d4b373175538903))
+* **import:** read results PDFs with unnamed stages and PCC Optics ([#1808](https://github.com/mandakan/splitsmith/issues/1808)) ([2f71e06](https://github.com/mandakan/splitsmith/commit/2f71e06d828e1042b362b2d6977e2ad301fb0eba))
+
+
+### Documentation
+
+* **spec:** guide the user to the results PDF ([#1810](https://github.com/mandakan/splitsmith/issues/1810)) ([8abfab1](https://github.com/mandakan/splitsmith/commit/8abfab1a1e6e2d60f7c993d7b6407eec50862355))
+
+
+### Build / CI
+
+* **deps-dev:** bump transformers from 5.17.0 to 5.25.0 ([#1803](https://github.com/mandakan/splitsmith/issues/1803)) ([cef7c4b](https://github.com/mandakan/splitsmith/commit/cef7c4b2ae6edf40b064a3c01f97db4acf689548))
+* **deps:** patch http-cache-semantics in the desktop lockfile ([#1806](https://github.com/mandakan/splitsmith/issues/1806)) ([4f1dcff](https://github.com/mandakan/splitsmith/commit/4f1dcffd638a2cecc498ca31205feef62dfc130f))
+
 ## [0.91.0](https://github.com/mandakan/splitsmith/compare/v0.90.1...v0.91.0) (2026-12-23)
 
 
