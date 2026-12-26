@@ -87,3 +87,15 @@ def test_another_report_is_400() -> None:
 
 def test_oversize_is_413() -> None:
     assert _post(_client(), b"%PDF-1.4\n" + b"0" * RESULTS_PDF_MAX_BYTES).status_code == 413
+
+
+def test_a_report_without_results_says_so() -> None:
+    lines = [
+        "Shoot'n Score It https://shootnscoreit.com -- 2026-03-02 09:15",
+        "Final Results per stage and division",
+        "Winter Cup 2026",
+        "2026-03-01",
+    ]
+    resp = _post(_client(), _pdf([lines]))
+    assert resp.status_code == 400
+    assert resp.json()["detail"] == "This PDF has no results yet. Download it again when the match is scored."

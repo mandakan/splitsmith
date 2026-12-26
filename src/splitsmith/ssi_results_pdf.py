@@ -20,7 +20,8 @@ from pydantic import BaseModel
 _DUAL_POWER_FACTOR = {"open", "standard", "classic", "revolver"}
 _FOOTER = "https://shootnscoreit.com --"
 _SECTION = re.compile(r"^(?P<division>.+) Results per stage$")
-_STAGE = re.compile(r"^[^\W\d][\w ]*: (?P<number>\d+)\. (?P<name>.+)$")
+#: The name is missing where the organiser gave the stage none ("Stage: 1.").
+_STAGE = re.compile(r"^[^\W\d][\w ]*: (?P<number>\d+)\.(?: (?P<name>.+))?$")
 _ROW = re.compile(
     r"^(?P<rank>\d+) (?P<pct>\d+\.\d+) (?P<stage_points>\d+\.\d+) (?P<hf>\d+\.\d+)"
     r" (?P<points>-?\d+) (?P<time>\d+\.\d+) (?P<number>\d+)\. (?P<tail>.+)$"
@@ -30,6 +31,10 @@ _HF_TOLERANCE = 0.001
 
 class NotAResultsReportError(ValueError):
     """The text is not a results per stage and division report."""
+
+
+class NoResultsYetError(NotAResultsReportError):
+    """The report is the right kind, but nothing in it is scored."""
 
 
 class ReportStage(BaseModel):
@@ -71,25 +76,34 @@ def _split_tail(tail: str, section: str) -> tuple[str, str, str, str | None] | N
     """``name, sign, division, category`` from a row's text after the
     competitor number. The name is free text of any length, so the row is
     cut at the section's own division name, which follows a ``+`` (major)
-    or ``-`` (minor)."""
+    or ``-`` (minor). SSI prints some minor-only divisions with no sign
+    ("PCC Optics"); those are cut at the bare name."""
+    cut = _cut_at(tail, section, ("+", "-"))
+    if cut is None and section.lower() not in _DUAL_POWER_FACTOR:
+        cut = _cut_at(tail, section, ("",))
+    return cut
+
+
+def _cut_at(tail: str, section: str, signs: tuple[str, ...]) -> tuple[str, str, str, str | None] | None:
     low, needle = tail.lower(), section.lower()
     # The name or the ICS alias after the cells can hold the same text, so
     # take the rightmost cut that still leaves the category and class cells
     # (and maybe an alias) behind it.
     at = len(low)
     while True:
-        at = max(low.rfind(f" +{needle}", 0, at), low.rfind(f" -{needle}", 0, at))
+        at = max(low.rfind(f" {sign}{needle}", 0, at) for sign in signs)
         if at <= 0:
             return None
-        rest = tail[at + 2 + len(section) :]
+        start = at + 1 + len(signs[0])
+        rest = tail[start + len(section) :]
         cells = rest.split()
         # A long division name runs into the category cell ("...Optics- U",
         # "...OpticsS U"), so the cells are counted, not the spacing.
         if 2 <= len(cells) <= 3:
             break
     name = tail[:at].strip()
-    sign = tail[at + 1]
-    division = tail[at + 2 : at + 2 + len(section)]
+    sign = tail[at + 1 : start]
+    division = tail[start : start + len(section)]
     category = None if cells[0].startswith("-") else cells[0]
     return name, sign, division, category
 
@@ -122,7 +136,9 @@ def parse_results_text(text: str) -> ResultsReport:
             continue
         if m := _STAGE.match(line):
             stage = int(m["number"])
-            stages.setdefault(stage, ReportStage(stage_number=stage, stage_name=m["name"].strip()))
+            stage_name = (m["name"] or "").strip()
+            known = stages.setdefault(stage, ReportStage(stage_number=stage, stage_name=stage_name))
+            known.stage_name = known.stage_name or stage_name
             continue
         m = _ROW.match(line)
         if m is None or stage is None:
@@ -164,14 +180,18 @@ def parse_results_text(text: str) -> ResultsReport:
             )
         )
 
-    if not stages or not competitors or len(title) < 2:
-        raise NotAResultsReportError("no stages or competitors found")
     match_date: date | None = None
     if len(title) > 2:
         try:
             match_date = date.fromisoformat(title[2])
         except ValueError:
             match_date = None
+    if not competitors and _FOOTER in text and len(title) == 3 and match_date is not None:
+        raise NoResultsYetError("no results in the report")
+    if not stages or not competitors or len(title) < 2:
+        raise NotAResultsReportError("no stages or competitors found")
+    for report_stage in stages.values():
+        report_stage.stage_name = report_stage.stage_name or f"Stage {report_stage.stage_number}"
     for competitor in competitors.values():
         competitor.results.sort(key=lambda r: r.stage_number)
     return ResultsReport(
@@ -199,6 +219,7 @@ def parse_results_pdf(data: bytes) -> ResultsReport:
 
 
 __all__ = [
+    "NoResultsYetError",
     "NotAResultsReportError",
     "ReportCompetitor",
     "ReportStage",
