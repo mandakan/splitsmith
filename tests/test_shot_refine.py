@@ -8,8 +8,8 @@ import numpy as np
 import pytest
 
 from splitsmith.beep.detect import load_audio
-from splitsmith.config import ShotRefineConfig
-from splitsmith.shot_refine import refine_shot_time
+from splitsmith.config import Config, ShotRefineConfig
+from splitsmith.shot_refine import refine_shot_time, refine_shot_times
 
 
 @pytest.fixture
@@ -80,3 +80,36 @@ def test_refine_aic_method_runs(fixtures_dir: Path) -> None:
     result = refine_shot_time(audio, sr, 12.6984, cfg)
     assert np.isfinite(result.confidence)
     assert result.method == "aic"
+
+
+def test_refinement_never_reorders_or_merges_a_stage(fixtures_dir: Path) -> None:
+    """Quiet detections used to be moved onto the blast beside them, so the
+    ``detect`` table showed splits of -6, 1 and 2 ms on this recording."""
+    from splitsmith.cli import _refine_shot_times
+    from splitsmith.shot_detect import detect_shots
+
+    audio, sr = load_audio(fixtures_dir / "stage-shots-tallmilan-2026-stage3-s97dcec94-pin.wav")
+    config = Config()
+    shots = detect_shots(audio, sr, 0.5, 14.74, config.shot_detect)
+
+    refined, moved = _refine_shot_times(audio, sr, shots, 0.5, config)
+
+    assert moved, "the recording has shots the refinement does move"
+    gaps = [b.time_absolute - a.time_absolute for a, b in zip(refined, refined[1:], strict=False)]
+    before = [b.time_absolute - a.time_absolute for a, b in zip(shots, shots[1:], strict=False)]
+    assert min(gaps) >= min(0.010, *before) - 1e-9
+    assert [s.split for s in refined[1:]] == pytest.approx(gaps)
+
+
+def test_a_refinement_onto_the_neighbouring_shot_is_refused(fixtures_dir: Path) -> None:
+    audio, sr = load_audio(fixtures_dir / "stage-shots-tallmilan-2026-stage3-s97dcec94-pin.wav")
+    from splitsmith.shot_detect import detect_shots
+
+    config = Config()
+    times = [s.time_absolute for s in detect_shots(audio, sr, 0.5, 14.74, config.shot_detect)]
+    alone = [refine_shot_time(audio, sr, t, config.shot_refine) for t in times]
+    together = refine_shot_times(audio, sr, times, 0.5, config.shot_refine)
+
+    refused = [t for a, t in zip(alone, together, strict=True) if a.accepted and not t.accepted]
+    assert refused
+    assert all(r.time == r.original_time for r in refused)
