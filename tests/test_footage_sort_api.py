@@ -936,3 +936,37 @@ def test_the_engine_gets_each_shooters_order(tmp_path: Path) -> None:
     assert footage_sort_api._shot_order(project) == [2, 3, 1]
     project.stage(1).shot_order, project.stage(3).shot_order = 1, 2
     assert footage_sort_api._shot_order(project) == [1, 3]
+
+
+def test_a_clip_with_no_clock_is_listened_to_and_suggested(
+    tmp_path: Path, source_clip: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only the clip the clock left open is read, its run names the stage
+    whose official time it matches, and it is never pre-checked."""
+    heard: list[str] = []
+
+    def read(source: Path, clip: Any, **_: Any) -> footage_sort_api.runs.RunReading:
+        heard.append(source.name)
+        return footage_sort_api.runs.RunReading(beep=2.0, shots=[1.5, 26.04])
+
+    monkeypatch.setattr(footage_sort_api.runs, "_read", read)
+    _, client, root, base = _match_app(tmp_path)
+    sroot = match_model.Match.shooter_root(root, "bob")
+    project = MatchProject.load(sroot)
+    project.stages[1].time_seconds = 26.0
+    project.save(sroot)
+    shared = _shared_folder(tmp_path, source_clip)
+    (shared / "stick").mkdir()
+    shutil.copy(source_clip, shared / "stick" / "clip.mp4")
+
+    scan_id = _scan(client, base, shared)["scan_id"]
+    deadline = time.monotonic() + 20
+    while (view := client.get(f"{base}/match/footage-sort/{scan_id}").json())["runs_pending"]:
+        assert time.monotonic() < deadline
+        time.sleep(0.1)
+
+    assert heard == ["clip.mp4"]
+    clip = next(c for c in view["clips"] if c["filename"] == "clip.mp4")
+    p = clip["proposal"]
+    assert (p["shooter"], p["stage"], p["confidence"], clip["checked"]) == ("bob", 2, "medium", False)
+    assert p["reason"]["stage_time"] == 26.0

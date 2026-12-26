@@ -1,6 +1,12 @@
 {
   "entries": [
     {
+      "id": "sort-by-stage-time",
+      "date": "2026-12-26",
+      "title": "Sort footage by stage time",
+      "body": "When a camera's clock is wrong or missing, Sort footage on the Footage page listens to its clips. A run as long as a stage time is suggested for that stage, for you to check."
+    },
+    {
       "id": "makeup-mark",
       "date": "2026-12-26",
       "title": "Mark make-up shots",

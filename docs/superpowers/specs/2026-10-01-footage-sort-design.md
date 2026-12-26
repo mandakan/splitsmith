@@ -194,5 +194,9 @@ it open, offered on Footage with what is left (0.48.1).
 ## Open after v1
 
 Hosted (probe after upload); audio cross-correlation to confirm runs and
-fix clocks between cameras; stage time (beep to last shot vs official time)
-as a stage check independent of scorecard timing.
+fix clocks between cameras.
+
+Built since (2026-12-26): the run's length, beep to last shot, against the
+official stage times, for clips nothing else places
+(`footage_sort._time_pass`, `ui/footage_sort_runs.py`). A suggestion only,
+never pre-checked; the measurement is on `FootageSortConfig.time_tolerance_s`.

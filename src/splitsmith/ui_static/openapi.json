@@ -1794,6 +1794,17 @@
       "default": false,
       "title": "Stage From Name",
       "type": "boolean"
+     },
+     "stage_time": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stage Time"
      }
     },
     "required": [
@@ -1807,7 +1818,8 @@
      "rival_stage",
      "run_size",
      "scorecard_at",
-     "stage_from_name"
+     "stage_from_name",
+     "stage_time"
     ],
     "title": "ClipReason",
     "type": "object"
@@ -9594,6 +9606,10 @@
       "title": "References",
       "type": "array"
      },
+     "runs_pending": {
+      "title": "Runs Pending",
+      "type": "integer"
+     },
      "scan_id": {
       "title": "Scan Id",
       "type": "string"
@@ -9652,6 +9668,7 @@
      "frames_pending",
      "overrides",
      "references",
+     "runs_pending",
      "scan_id",
      "shooters",
      "skipped_files",

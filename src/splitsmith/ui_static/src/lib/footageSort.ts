@@ -51,7 +51,13 @@ export function sortSections(view: SortView): SortSections {
     .filter((c) => anchorKeys.has(c.key))
     .map((camera) => ({
       camera,
-      clips: open.filter((c) => c.proposal.camera_key === camera.key),
+      // A clip its run length or file name placed is under its shooter.
+      clips: open.filter(
+        (c) =>
+          c.proposal.camera_key === camera.key &&
+          c.proposal.confidence !== "medium" &&
+          c.proposal.confidence !== "high",
+      ),
     }))
     .filter((group) => group.clips.length > 0);
   const byShooter = view.shooters
@@ -315,6 +321,8 @@ export function reasonText(view: SortView, clip: SortClipView): string {
   if (p.decided_by === "user")
     return p.confidence === "skipped" ? "Skipped by you" : "Your choice";
   if (r.stage_from_name) return "Stage number in the file name";
+  if (r.stage_time != null && p.stage !== null)
+    return `The run is as long as ${shooterName(view, p.shooter)}'s stage time, ${r.stage_time.toFixed(2)} s. Check the clip.`;
   if (r.order_rank !== null && r.order_position !== null && p.stage !== null) {
     const by = EVIDENCE[r.order_evidence ?? ""] ?? "recording order";
     return `${ordinal(r.order_rank)} clip from this camera by ${by}, and stage ${String(p.stage).padStart(2, "0")} is the ${ordinal(r.order_position)} stage ${shooterName(view, p.shooter)} shot. A suggestion: the clock does not say.`;

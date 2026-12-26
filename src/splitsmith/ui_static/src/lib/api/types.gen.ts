@@ -7858,6 +7858,8 @@ export interface components {
              * @default false
              */
             stage_from_name: boolean;
+            /** Stage Time */
+            stage_time: number | null;
         };
         /** ClipView */
         ClipView: {
@@ -11467,6 +11469,8 @@ export interface components {
             overrides: components["schemas"]["Override"][];
             /** References */
             references: components["schemas"]["SortReference"][];
+            /** Runs Pending */
+            runs_pending: number;
             /** Scan Id */
             scan_id: string;
             /** Shooters */

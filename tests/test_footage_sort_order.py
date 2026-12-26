@@ -251,3 +251,70 @@ def test_a_trusted_camera_leaves_an_unplaced_clip_alone() -> None:
     warm = next(p for p in out.clips if p.clip_id == "warm")
     assert out.cameras[0].clock == "trusted"
     assert (warm.shooter, warm.stage, warm.reason.order_rank) == (None, None, None)
+
+
+# --- the length of the run -------------------------------------------------
+
+
+def _timed(shots: list[float], n: int = 1, folder: str = "phone") -> SortClip:
+    return SortClip(clip_id=f"{folder}/{n}", folder=folder, filename=f"IMG_{n:04d}.MOV", run_shots=shots)
+
+
+_TIMES = [
+    ShooterScorecards(key="anna", name="Anna Berg", stages=[1, 2], times={1: 20.0, 2: 31.5}),
+    ShooterScorecards(key="olle", name="Olle Lind", stages=[1, 2], times={1: 24.0, 2: 31.55}),
+]
+
+
+def test_a_run_as_long_as_one_stage_time_is_a_suggestion() -> None:
+    # The first shot sits on nobody's time and 24.0 has a shot soon after it.
+    (p,) = propose([_timed([1.5, 18.0, 20.04])], _TIMES).clips
+    assert (p.shooter, p.stage, p.confidence) == ("anna", 1, "medium")
+    assert p.reason.stage_time == 20.0
+    assert p.reason.issue is None
+
+
+def test_a_shot_in_the_middle_of_a_run_fits_no_stage() -> None:
+    (p,) = propose([_timed([1.5, 20.0, 22.0, 27.0])], _TIMES).clips
+    assert (p.shooter, p.confidence) == (None, "needs_you")
+
+
+def test_two_equal_stage_times_say_nothing_until_the_camera_has_a_shooter() -> None:
+    clip = _timed([1.5, 31.52])
+    assert propose([clip], _TIMES).clips[0].shooter is None
+    key = footage_sort.camera_key(clip)
+    owned = propose([clip], _TIMES, camera_shooters=[CameraShooter(camera_key=key, shooter="olle")])
+    assert (owned.clips[0].shooter, owned.clips[0].stage) == ("olle", 2)
+
+
+def test_the_run_length_never_moves_what_the_user_or_the_clock_decided() -> None:
+    clip = _timed([1.5, 20.0])
+    said = propose([clip], _TIMES, overrides=[Override(clip_id=clip.clip_id, shooter="olle", stage=1)])
+    assert (said.clips[0].shooter, said.clips[0].decided_by) == ("olle", "user")
+    at = datetime(2026, 9, 26, 11, 0, tzinfo=UTC)
+    squad = [_TIMES[0], _TIMES[1].model_copy(update={"scorecards": {1: at + timedelta(seconds=90)}})]
+    (p,) = propose([clip.model_copy(update={"start": at, "duration": 60.0})], squad).clips
+    assert (p.shooter, p.stage, p.reason.stage_time) == ("olle", 1, None)
+
+
+def test_two_cameras_of_one_length_share_the_run_and_one_camera_twice_conflicts() -> None:
+    two = propose([_timed([20.0]), _timed([20.02], folder="other")], _TIMES)
+    assert [(p.confidence, p.reason.run_size) for p in two.clips] == [("medium", 2), ("medium", 2)]
+    twice = propose([_timed([20.0]), _timed([20.02], n=2)], _TIMES)
+    assert {p.reason.issue for p in twice.clips} == {"conflict"}
+
+
+def test_between_two_runs_scored_together_the_length_chooses() -> None:
+    at = datetime(2026, 9, 26, 11, 0, tzinfo=UTC)
+    squad = [
+        s.model_copy(update={"scorecards": {1: at + timedelta(seconds=92 + 5 * i)}})
+        for i, s in enumerate(_TIMES)
+    ]
+    squad[0].scorecards[2] = at + timedelta(seconds=1290)
+    # A clean clip on stage 2 is what makes the camera's clock trusted.
+    clean = _timed([], n=2).model_copy(update={"start": at + timedelta(seconds=1200), "duration": 60.0})
+    clip = _timed([1.5, 24.0]).model_copy(update={"start": at, "duration": 60.0})
+    unheard = clip.model_copy(update={"run_shots": []})
+    assert propose([unheard, clean], squad).clips[0].reason.issue == "ambiguous"
+    p = propose([clip, clean], squad).clips[0]
+    assert (p.shooter, p.stage, p.confidence, p.reason.rival) == ("olle", 1, "medium", None)

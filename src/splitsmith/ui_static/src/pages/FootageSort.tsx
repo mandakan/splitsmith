@@ -101,7 +101,9 @@ export function FootageSort() {
     const waiting = view?.status === "scanning";
     const strips =
       view?.status === "ready" &&
-      (view.strips_pending > 0 || view.frames_pending > 0);
+      (view.strips_pending > 0 ||
+        view.frames_pending > 0 ||
+        view.runs_pending > 0);
     if (!waiting && !strips) return;
     const timer = setTimeout(
       () => void load(),
@@ -279,7 +281,15 @@ function Review({
     <div className="mt-5 flex flex-col gap-6">
       {s.anchorCameras.length > 0 || s.needsYou.length > 0 ? (
         <section className="flex flex-col gap-2">
-          <Label>Needs you</Label>
+          <div className="flex flex-wrap items-baseline gap-3">
+            <Label>Needs you</Label>
+            {view.runs_pending > 0 ? (
+              <span role="status" className="text-sm text-muted">
+                Listening for stage times. <span className="numeral">{view.runs_pending}</span>{" "}
+                {view.runs_pending === 1 ? "clip" : "clips"} left.
+              </span>
+            ) : null}
+          </div>
           {s.anchorCameras.map(({ camera, clips }) => (
             <div key={camera.key} className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center gap-3">

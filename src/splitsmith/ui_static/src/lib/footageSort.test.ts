@@ -88,7 +88,7 @@ function clip(
         issue: null,
         rival: null,
         rival_stage: null,
-        run_size: 1, order_rank: null, order_position: null, order_evidence: null, stage_from_name: false,
+        run_size: 1, order_rank: null, order_position: null, order_evidence: null, stage_from_name: false, stage_time: null,
       },
       ...proposal,
     },
@@ -146,6 +146,7 @@ function view(): SortView {
       }),
     ],
     strips_pending: 0,
+    runs_pending: 0,
     references: [
       {
         shooter: "mathias",
@@ -337,6 +338,13 @@ describe("wording", () => {
       reason: { ...base, stage_from_name: true },
     });
     expect(reasonText(v, byName)).toBe("Stage number in the file name");
+    const byTime = clip("head/IMG_0010.MOV", HEAD, {
+      shooter: "albin",
+      stage: 3,
+      confidence: "medium",
+      reason: { ...base, stage_time: 28.5 },
+    });
+    expect(reasonText(v, byTime)).toBe("The run is as long as Albin Lund's stage time, 28.50 s. Check the clip.");
     const owned = { ...v, cameras: v.cameras.map((c) => (c.key === HEAD.key ? { ...c, shooter: "albin" } : c)) };
     const waiting = clip("head/IMG_0009.MOV", HEAD, {
       confidence: "needs_you",
