@@ -263,6 +263,8 @@ export interface ScoreboardMatchCompetitor {
 }
 
 export interface ScoreboardMatchData {
+  /** Only counted here; the server keeps their detail. */
+  stages: unknown[];
   name: string;
   date: string | null;
   level: string | null;

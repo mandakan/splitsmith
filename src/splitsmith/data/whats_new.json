@@ -1,6 +1,12 @@
 {
   "entries": [
     {
+      "id": "results-pdf-guide",
+      "date": "2026-12-26",
+      "title": "Help when Scoreboard can't read a match",
+      "body": "On New match, a restricted match or a Scoreboard that is not answering now shows how to get the results PDF from Shoot'n Score It. Drop it there and Manual setup opens filled in."
+    },
+    {
       "id": "no-manual-tag",
       "date": "2026-12-26",
       "title": "No (manual) beside stage times",
