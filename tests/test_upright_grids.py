@@ -287,9 +287,9 @@ def test_an_upright_hold_keeps_every_figure_in_its_tile_and_out_of_the_safe_area
     for tile in range(count):
         if tile % 9 != 1:
             assert {"0.30", "0.38", "0.50"} <= {i["text"] for i in items if i["tile"] == tile}, tile
-    # Nothing is cut short: the stage time entered by hand (``4.80s
-    # (manual)``) draws whole, and no figure loses its end to an ellipsis.
-    assert any(item["text"] == "4.80s (manual)" for item in items)
+    # Nothing is cut short: no figure loses its end to an ellipsis, and a
+    # stage time entered by hand draws like any other.
+    assert any(item["text"] == "4.80s" for item in items)
     cut = [item["text"] for item in items if item["box"]["right"] - item["box"]["left"] < item["width"] - 0.5]
     assert cut == []
 

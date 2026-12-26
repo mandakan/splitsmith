@@ -159,15 +159,13 @@ def build_match_summary(
 
 def coverage_lines(summary: MatchSummary) -> list[str]:
     """The card's notes: how much of the match a figure stands on when it is
-    not all of it, what the table's ``*`` means, and any DQ."""
+    not all of it, and any DQ."""
     lines: list[str] = []
     total = summary.stage_count
     if 0 < summary.split_stages < total:
         lines.append(f"Splits from {summary.split_stages} of {total} stages")
     if 0 < summary.scored_stages < total:
         lines.append(f"Scores from {summary.scored_stages} of {total} stages")
-    if any(row.time_is_manual and row.time_seconds is not None for row in summary.rows):
-        lines.append("* stage time entered by hand")
     dq = [str(row.number) for row in summary.rows if row.dq]
     if dq:
         lines.append(f"DQ on stage{'s' if len(dq) > 1 else ''} {', '.join(dq)}")
@@ -374,8 +372,6 @@ def _num(value: float | None, digits: int = 2) -> str:
 def row_cells(row: MatchSummaryRow) -> list[str]:
     """A row's cells as printed: number, name, time, HF, %, draw, split."""
     time = _num(row.time_seconds)
-    if row.time_seconds is not None and row.time_is_manual:
-        time += "*"
     hf = "DQ" if row.dq else _num(row.hit_factor)
     pct = DASH if row.dq else _num(row.stage_pct, 1)
     return [f"{row.number:02d}", row.name, time, hf, pct, _num(row.draw), _num(row.avg_split)]

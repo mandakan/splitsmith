@@ -83,7 +83,7 @@
   function two(x) { return x == null ? '-' : x.toFixed(2); }
   // Each figure: caption, value, how to print a share of it while counting.
   var cells = [
-    ['Time' + (F.time_is_manual ? ' (manual)' : ''), F.time_seconds, function (v) { return two(v) + 's'; }],
+    ['Time', F.time_seconds, function (v) { return two(v) + 's'; }],
     ['Hit factor', F.hit_factor, two],
     ['Stage', F.stage_pct, function (v) { return v.toFixed(1) + '%'; }],
     ['Points', F.points, function (v) { return String(Math.round(v)); }],

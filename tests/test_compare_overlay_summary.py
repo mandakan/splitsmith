@@ -877,11 +877,12 @@ def test_both_accuracy_and_faults_are_drawn_for_a_penalised_tile():
         assert count in texts
 
 
-def test_manual_time_is_marked_as_manual():
+def test_a_time_entered_by_hand_draws_like_any_other():
     tile = TileStageData(label="Ann", stage_number=1, stage_time_seconds=12.34, stage_time_is_manual=True)
     texts = _texts(_cg(tile))
 
-    assert any("12.34" in t and "manual" in t for t in texts)
+    assert "12.34s" in texts
+    assert not any("manual" in t.lower() for t in texts)
 
 
 def test_dq_replaces_the_scoring_lines():

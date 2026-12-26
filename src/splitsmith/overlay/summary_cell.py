@@ -174,17 +174,13 @@ def count_elements(scorecard: StageScorecard) -> list[Element]:
 
 
 def time_text_for(tile: TileStageData) -> str | None:
-    """The stage time with its unit attached (``"4.50s"``, optionally
-    ``" (manual)"``), or ``None`` if there is no time to show. Units
+    """The stage time with its unit attached (``"4.50s"``), or ``None`` if there is no time to show. Units
     attach to the value itself now -- see :func:`_cell_groups`'s
     docstring for why a bare number with a floating caption above it is
     exactly the defect this redesign exists to fix."""
     if tile.stage_time_seconds is None:
         return None
-    text = f"{tile.stage_time_seconds:.2f}s"
-    if tile.stage_time_is_manual:
-        text += " (manual)"
-    return text
+    return f"{tile.stage_time_seconds:.2f}s"
 
 
 #: Gap (px) between the six hit/fault counts, matching the approved
@@ -731,8 +727,6 @@ _LABEL_ADVANCE_EMS = 0.68
 #: What ``fit.js``'s column step keeps between a column's text and the next
 #: column (``COLUMN_GAP_EM``).
 _COLUMN_GAP_EMS = 0.6
-#: A stage time entered by hand as a hold tile draws it: ``12.34s (manual)``.
-_MANUAL_TIME_CHARS = 15
 #: How far past its width key a two-up grid's type may grow to fill the
 #: tile's height (:attr:`UprightGridType.caption_rows`).
 _GRID_GROWTH = 3.0
@@ -775,14 +769,11 @@ class UprightGridType:
 
 class TileRoom(NamedTuple):
     """What one upright grid tile has for its text once the platform safe
-    area is taken out of it, whether it draws a reload row, and whether its
-    stage time was entered by hand (``4.50s (manual)``, too long to sit
-    beside hit factor)."""
+    area is taken out of it, and whether it draws a reload row."""
 
     usable_width: int
     available_height: int
     reloads: bool = False
-    manual_time: bool = False
 
 
 def _grid_scale(
@@ -953,8 +944,8 @@ def upright_grid_type(
     reload row included where the tile draws one) fits its height and the
     widest rows fit the narrowest, so every tile in the grid draws at the
     same size and no tile is sized on its own. On the hold, hit factor goes
-    over time (``stack_figures``) when any tile's time was entered by hand,
-    and the reload row takes two columns rather than three when the
+    over time (``stack_figures``) when the narrowest tile has no room for
+    them side by side, and the reload row takes two columns rather than three when the
     narrowest tile that draws one has no room for them on one row at that
     size. A caption a little under the legibility floor draws
     at the floor; one further under it is dropped (``captions`` is
@@ -972,7 +963,6 @@ def upright_grid_type(
     narrowest_reload = min(
         (min(cell_width, room.usable_width) for room in rooms if room.reloads), default=narrowest
     )
-    manual = not match and any(room.manual_time for room in rooms)
     reloads = any(room.reloads for room in rooms)
 
     def candidates() -> Iterator[UprightGridType]:
@@ -984,7 +974,7 @@ def upright_grid_type(
                 reload_inner = narrowest_reload - 2 * kind.scale.pad
                 kind = replace(
                     kind,
-                    stack_figures=manual or not _figures_fit(kind, inner=inner, cell_width=cell_width),
+                    stack_figures=not _figures_fit(kind, inner=inner, cell_width=cell_width),
                     reload_columns=(
                         3 if _reload_row_fits(kind, inner=reload_inner, cell_width=cell_width) else 2
                     ),
@@ -996,8 +986,6 @@ def upright_grid_type(
 
     def wide_enough(kind: UprightGridType) -> bool:
         inner = narrowest - 2 * kind.scale.pad
-        if manual and _MANUAL_TIME_CHARS * _ADVANCE_EMS * kind.scale.detail > inner:
-            return False
         return _grid_rows_fit(kind, inner=inner, cell_width=cell_width, match=match, reloads=reloads)
 
     def short_enough(kind: UprightGridType) -> bool:

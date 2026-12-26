@@ -414,14 +414,12 @@ def upright_grid(
     top: int = 0,
     match: bool = False,
     reloads: Collection[str] = (),
-    manual_times: Collection[str] = (),
 ) -> UprightGridType:
     """The one type every tile of an upright grid draws at (issue #1394 part
     2): keyed to the cell's width and shrunk until every shooter's tile,
     once the platform safe area is taken out of it, holds its text.
     ``top`` is where the grid starts on the frame; ``reloads`` the labels
-    whose tile draws a reload row, ``manual_times`` those whose stage time
-    was entered by hand."""
+    whose tile draws a reload row."""
     rooms: list[TileRoom] = []
     for placement in placements:
         if not placement.present:
@@ -434,7 +432,6 @@ def upright_grid(
                 usable_width=geometry.cell_width - right,
                 available_height=geometry.cell_height - bottom,
                 reloads=placement.label in reloads,
-                manual_time=placement.label in manual_times,
             )
         )
     # Two tiles as tall as the frame: caption-value rows, grown to fill it.
@@ -522,11 +519,6 @@ def build_hold_still(
                 geometry,
                 area,
                 reloads={label for label, tile in data.items() if tile is not None and tile.reloads},
-                manual_times={
-                    label
-                    for label, tile in data.items()
-                    if tile is not None and tile.stage_time_seconds is not None and tile.stage_time_is_manual
-                },
             )
             if area is not None
             else None
