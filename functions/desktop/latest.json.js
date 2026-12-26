@@ -14,9 +14,9 @@
 // publishes the release before desktop/release.sh has built and uploaded
 // the app, and an app told about a version must be able to download it.
 // Cached at the edge for ten minutes; an app checks once per launch.
-const RELEASES = "https://api.github.com/repos/mandakan/splitsmith/releases?per_page=20";
+export const RELEASES = "https://api.github.com/repos/mandakan/splitsmith/releases?per_page=20";
 const APP_TAG = /^v(\d+\.\d+\.\d+)$/;
-const CACHE_SECONDS = 600;
+export const CACHE_SECONDS = 600;
 
 function json(status, body, extra = {}) {
   return new Response(JSON.stringify(body), {

@@ -12,7 +12,7 @@ uv run splitsmith ui --project ~/matches/tallmilan-2026
 
 Opens `http://127.0.0.1:5174/` in your default browser.
 
-For active SPA development with hot reload (the install / build is already covered by the [Install](../README.md#install) section):
+For active SPA development with hot reload (set up first as in [Development](DEVELOPMENT.md#set-up)):
 
 ```bash
 cd src/splitsmith/ui_static

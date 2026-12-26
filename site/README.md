@@ -35,6 +35,11 @@ UI — see `docs/ux-redesign/06-design-system.md`.
     `upright-summary.webp` (the upright export's stage summary, the club
     logo removed), `video-tour.webp` and `video-trailer.webp` (the promo
     videos' poster frames).
+  - `compare-live.webp`, `compare-shared.webp` and `compare-video.webp`
+    (2026-12-26, used by the repo README): Compare in the app and on a
+    share link, and two frames of an exported grid. A scratch match seeded
+    through `seed_demo_match.seed_shooter`, with stills from one of the
+    maintainer's matches, its shot times and made-up names.
   - `img/looks/` — renders with sample data:
     the shipped Looks' previews drawn at 960x540 by
     `scripts/render_look_thumbnails.py`'s builders with its size
