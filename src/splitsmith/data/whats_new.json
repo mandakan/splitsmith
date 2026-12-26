@@ -1,6 +1,12 @@
 {
   "entries": [
     {
+      "id": "results-pdf-more-matches",
+      "date": "2026-12-26",
+      "title": "Results PDF import reads more matches",
+      "body": "Import results PDF now reads matches whose stages have no names, and PCC Optics results. A PDF without results says so."
+    },
+    {
       "id": "beep-tone-candidates",
       "date": "2026-12-23",
       "title": "Beep detection finds quiet beeps",

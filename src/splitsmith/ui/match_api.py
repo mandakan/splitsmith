@@ -911,6 +911,11 @@ async def import_results_pdf(file: UploadFile = File(...)) -> ssi_results_pdf.Re
         raise HTTPException(status_code=413, detail="That file is too large to be a results report.")
     try:
         return ssi_results_pdf.parse_results_pdf(data)
+    except ssi_results_pdf.NoResultsYetError:
+        raise HTTPException(
+            status_code=400,
+            detail="This PDF has no results yet. Download it again when the match is scored.",
+        ) from None
     except ssi_results_pdf.NotAResultsReportError as exc:
         logger.info("results PDF refused: %s", exc)
         raise HTTPException(
