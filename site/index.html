@@ -238,6 +238,17 @@
   .code .p{color:var(--led)}
   .code + .code{border-top:1px solid var(--hair)}
   .code .lbl{display:block;margin-bottom:6px;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--led)}
+  .dl{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:20px 22px}
+  .dl + .dl{border-top:1px solid var(--hair)}
+  .dl h3{font-size:17px;font-weight:600;line-height:1.3}
+  .dl p{margin:2px 0 0;font-size:14px;color:var(--ink-2)}
+  .dl .then{margin-top:6px;color:var(--muted)}
+  .dl code{font-family:var(--mono);font-size:12px;overflow-wrap:anywhere}
+  .dl .btn{flex:none}
+  .dl-phone{display:none;margin:0 0 16px;font-size:15px;color:var(--ink-2)}
+  .dev{margin-top:18px}
+  .dev summary{cursor:pointer;padding:12px 4px;font-size:14px;color:var(--muted)}
+  .dev summary:hover{color:var(--ink)}
   .steps{display:grid;gap:18px}
   .step{display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:start}
   .step .n{font-family:var(--mono);font-size:12px;color:var(--led);border:1px solid var(--hair-2);border-radius:999px;width:36px;height:36px;display:grid;place-items:center}
@@ -307,6 +318,8 @@
     .frow .k{width:auto}
     .seg{border-radius:14px;flex-wrap:nowrap}
     .vids{grid-template-columns:1fr}
+    .dl{flex-direction:column;align-items:flex-start;gap:14px}
+    .dl-phone{display:block}
     .lb .meta h3{font-size:20px}
   }
   @media (prefers-reduced-motion:reduce){
@@ -328,11 +341,11 @@
       <a href="#loop">The loop</a>
       <a href="#looks">Looks</a>
       <a href="#ways">Outputs</a>
-      <a href="#install">Install</a>
+      <a href="#install">Download</a>
       <a href="#hosted">Hosted</a>
       <a href="https://github.com/mandakan/splitsmith">GitHub</a>
     </div>
-    <a class="btn primary cta" href="#install">Install <span class="well"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v9M4 8l4 4 4-4"/></svg></span></a>
+    <a class="btn primary cta" href="#install">Download <span class="well"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v9M4 8l4 4 4-4"/></svg></span></a>
     <button class="ham" aria-label="Menu" aria-expanded="false" aria-controls="sheet"><span></span><span></span><span></span></button>
   </div>
 </nav>
@@ -344,7 +357,7 @@
     <a href="#ways">Outputs</a>
     <a href="#hosted">Hosted</a>
     <a href="https://github.com/mandakan/splitsmith">GitHub</a>
-    <a href="#install" style="color:var(--led)">Install</a>
+    <a href="#install" style="color:var(--led)">Download</a>
   </div>
 </div>
 
@@ -357,7 +370,7 @@
         <h1 class="rv d1">The timer knows your stage time.<br><span class="led">Your camera knows every shot.</span></h1>
         <p class="lede rv d2">Splitsmith finds the start beep and every shot in your head cam's audio. Check them, break the stage down, see where the time went, and line up your squad.</p>
         <div class="acts rv d3">
-          <a class="btn primary" href="#install">Install locally <span class="well"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v9M4 8l4 4 4-4"/></svg></span></a>
+          <a class="btn primary" href="#install">Download <span class="well"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v9M4 8l4 4 4-4"/></svg></span></a>
           <a class="btn watch" href="https://youtu.be/WRlgT0Bkggo" target="_blank" rel="noopener">Watch the tour <span class="well"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M5 3.5v9l7-4.5z"/></svg></span></a>
           <a class="btn" href="https://github.com/mandakan/splitsmith">View on GitHub <span class="well"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 12 4M6 4h6v6"/></svg></span></a>
         </div>
@@ -504,17 +517,40 @@
         <span class="eyebrow rv"><i></i>Install</span>
         <h2 class="rv d1" style="margin:18px 0 20px">Two minutes to your first stage.</h2>
         <div class="steps rv d2">
-          <div class="step"><span class="n">01</span><p><b>Install and launch</b>Download the desktop app for macOS, Windows or Linux, or install with uv and open it in your browser. The first start downloads the detection models.</p></div>
+          <div class="step"><span class="n">01</span><p><b>Download and open it</b>Pick your computer. The app has everything it needs, and tells you when there is a new version.</p></div>
           <div class="step"><span class="n">02</span><p><b>Add your footage</b>Any camera with a microphone, one or several. Each clip is matched to its shooter and stage by the scorecard times.</p></div>
           <div class="step"><span class="n">03</span><p><b>Confirm the beeps, audit the shots</b>Confirm each beep it found. Detection runs, you check the shots, and the splits are yours.</p></div>
         </div>
       </div>
-      <div class="shell rv d2"><div class="core">
-        <div class="code"><span class="lbl">Desktop app</span><span class="c"># macOS 13+ on Apple silicon, 64-bit Windows 10 or 11, or x86_64 Linux (Debian 12+, Ubuntu 22.04+, Arch); nothing else to install</span><br>Download from the <a href="https://github.com/mandakan/splitsmith/releases" style="color:var(--led)">releases page</a>, then:<br><span class="c"># macOS: open the .dmg and drag Splitsmith to Applications</span><br><span class="c"># Windows: run Splitsmith-Setup-*-x64.exe (no admin needed), or unzip the -win-x64.zip; the installer is not signed yet, so Windows asks first: More info, then Run anyway</span><br><span class="c"># Debian, Ubuntu: the .deb also installs the splitsmith command</span><br><span class="p">$</span> sudo apt install ./splitsmith-desktop_*_amd64.deb<br><span class="c"># Other distributions: the AppImage (on Ubuntu 24.04+, use the .deb)</span><br><span class="p">$</span> chmod +x Splitsmith-*-x86_64.AppImage &amp;&amp; ./Splitsmith-*-x86_64.AppImage</div>
-        <div class="code"><span class="lbl">Local install</span><span class="c"># Python 3.11+ and uv; the UI fetches ~440 MB of detection models on first boot</span><br><span class="p">$</span> uv tool install splitsmith<br><span class="p">$</span> splitsmith ui</div>
-        <div class="code"><span class="lbl">One clip, no models</span><span class="c"># The envelope-only single-clip path: shots, report and FCPXML</span><br><span class="p">$</span> splitsmith single --video stage3.mp4 --time 32.12 \<br>&nbsp;&nbsp;--stage-name "B6 Rear" --stage-number 3 --output ./b6-rear</div>
-        <div class="code"><span class="lbl">Containers</span><span class="c"># Server, worker and agent roles from one image</span><br><span class="p">$</span> docker pull ghcr.io/mandakan/splitsmith:latest<br><span class="p">$</span> docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d</div>
+      <div>
+      <p class="dl-phone">Splitsmith runs on a computer. Open splitsmith.app there to download it.</p>
+      <div class="shell rv d2"><div class="core" id="downloads">
+        <div class="dl" data-os="mac">
+          <div><h3>Mac</h3><p>Apple silicon (M1 or later), macOS 13 or later</p><p class="then">Open the file and drag Splitsmith to Applications.</p></div>
+          <a class="btn" href="/download/mac" aria-label="Download for Mac">Download <span class="well"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v9M4 8l4 4 4-4"/></svg></span></a>
+        </div>
+        <div class="dl" data-os="windows">
+          <div><h3>Windows</h3><p>Windows 10 or 11, 64-bit</p><p class="then">Run the file. If Windows warns you, choose More info, then Run anyway: the installer is not signed yet.</p></div>
+          <a class="btn" href="/download/windows" aria-label="Download for Windows">Download <span class="well"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v9M4 8l4 4 4-4"/></svg></span></a>
+        </div>
+        <div class="dl" data-os="linux">
+          <div><h3>Ubuntu and Debian</h3><p>Ubuntu 22.04 or later, Debian 12 or later</p><p class="then">In the download folder, run <code>sudo apt install ./splitsmith-desktop_*_amd64.deb</code></p></div>
+          <a class="btn" href="/download/ubuntu" aria-label="Download for Ubuntu and Debian">Download <span class="well"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v9M4 8l4 4 4-4"/></svg></span></a>
+        </div>
+        <div class="dl" data-os="">
+          <div><h3>Other Linux</h3><p>64-bit Intel or AMD</p><p class="then">Make the file executable and run it.</p></div>
+          <a class="btn" href="/download/linux" aria-label="Download for Other Linux">Download <span class="well"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v9M4 8l4 4 4-4"/></svg></span></a>
+        </div>
       </div></div>
+      <details class="dev">
+        <summary>For developers: uv, command line and containers</summary>
+        <div class="core">
+        <div class="code"><span class="lbl">With uv</span><span class="c"># The same app in your browser. Needs uv and ffmpeg</span><br><span class="p">$</span> uv tool install splitsmith<br><span class="p">$</span> splitsmith ui</div>
+        <div class="code"><span class="lbl">One clip</span><span class="c"># Shots, report and FCPXML, with a simpler detector than the app</span><br><span class="p">$</span> splitsmith single --video stage3.mp4 --time 32.12 \<br>&nbsp;&nbsp;--stage-name "B6 Rear" --stage-number 3 --output ./b6-rear</div>
+        <div class="code"><span class="lbl">Containers</span><span class="c"># Server, worker and agent roles from one image</span><br><span class="p">$</span> docker pull ghcr.io/mandakan/splitsmith:latest<br><span class="p">$</span> docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d</div>
+        </div>
+      </details>
+      </div>
     </div>
   </section>
 
@@ -703,6 +739,16 @@
     lb.addEventListener("touchstart", function (e) { sx = e.touches[0].clientX; }, { passive: true });
     lb.addEventListener("touchend", function (e) { if (sx === null) return; var dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 50) show(cur + (dx < 0 ? 1 : -1)); sx = null; });
     render();
+  })();
+</script>
+<script>
+  // The download for the visitor's own computer gets the red button. Phones get none.
+  (function(){
+    var ua = navigator.userAgent;
+    if (/Android|iPhone|iPad|Mobile/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1)) return;
+    var os = /Windows/.test(ua) ? 'windows' : /Mac/.test(ua) ? 'mac' : /Linux/.test(ua) ? 'linux' : '';
+    var btn = os && document.querySelector('.dl[data-os="' + os + '"] .btn');
+    if (btn) btn.classList.add('primary');
   })();
 </script>
 </body>
