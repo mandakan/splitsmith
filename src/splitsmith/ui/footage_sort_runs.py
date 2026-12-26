@@ -22,6 +22,7 @@ from ..config import BeepDetectConfig
 from ..ensemble import camera_class_from_mount
 from ..footage_sort import SortClip
 from ..match_project import _heuristic_mount_from_make, atomic_write_json
+from ..runtime import runtime as process_runtime
 from . import audio
 
 logger = logging.getLogger(__name__)
@@ -78,7 +79,7 @@ def ensure_run(
 def _read(source: Path, clip: SortClip, *, longest_s: float, compute: ComputeBackend) -> RunReading:
     with tempfile.TemporaryDirectory() as tmp:
         wav = Path(tmp) / "clip.wav"
-        audio._extract_audio(source, wav, _SAMPLE_RATE, "ffmpeg")
+        audio._extract_audio(source, wav, _SAMPLE_RATE, process_runtime().ffmpeg_binary)
         samples, rate = load_audio(wav)
     try:
         beep = detect_beep(samples, rate, BeepDetectConfig()).time
