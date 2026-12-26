@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // @ts-expect-error plain JS module without types
-import { onRequestGet, pickDownload } from "../../functions/download/[file].js";
+import { onRequestGet, onRequestHead, pickDownload } from "../../functions/download/[file].js";
 
 const PAGE = "https://github.com/mandakan/splitsmith/releases";
 const names = (v: string) => [
@@ -55,6 +55,12 @@ describe("onRequestGet", () => {
   it("redirects to the file", async () => {
     vi.stubGlobal("fetch", async () => Response.json([rel("0.92.0")]));
     expect(await get("mac")).toEqual([302, file("0.92.0", "Splitsmith-0.92.0-arm64.dmg")]);
+  });
+
+  it("answers HEAD the same way", async () => {
+    vi.stubGlobal("fetch", async () => Response.json([rel("0.92.0")]));
+    const res = await onRequestHead({ params: { file: "mac" } });
+    expect([res.status, res.headers.get("location")]).toEqual([302, file("0.92.0", "Splitsmith-0.92.0-arm64.dmg")]);
   });
 
   it("falls back to the releases page", async () => {
