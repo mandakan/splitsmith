@@ -1568,8 +1568,10 @@ def _refine_shot_times(
     refined: list[Shot] = []
     diffs: list[dict] = []
     prev_t = beep_time
-    for s in shots:
-        r = shot_refine.refine_shot_time(audio, sr, s.time_absolute, config.shot_refine)
+    found = shot_refine.refine_shot_times(
+        audio, sr, [s.time_absolute for s in shots], beep_time, config.shot_refine
+    )
+    for s, r in zip(shots, found, strict=True):
         new_t = r.time if r.accepted else s.time_absolute
         if r.accepted and abs(r.drift_ms) > 0.01:
             diffs.append({"shot_number": s.shot_number, "drift_ms": r.drift_ms})

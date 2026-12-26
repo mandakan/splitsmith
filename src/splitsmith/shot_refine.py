@@ -30,6 +30,7 @@ voter pipeline / audit UI confirmation step.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -87,6 +88,36 @@ def refine_shot_time(
     if config.method == "aic":
         return _refine_aic(audio, sample_rate, approx_time, config)
     return _refine_envelope(audio, sample_rate, approx_time, config)
+
+
+#: A refined time this close to a neighbouring shot is that shot's own peak.
+_MIN_SPACING_S = 0.010
+
+
+def refine_shot_times(
+    audio: np.ndarray,
+    sample_rate: int,
+    times: Sequence[float],
+    beep_time: float,
+    config: ShotRefineConfig,
+) -> list[RefinedShot]:
+    """Refine a stage's shots, ``times`` ascending, without reordering them.
+
+    The scan reaches 200 ms either way, so a quiet detection between two
+    shots (an echo, steel) finds its neighbour's blast and would land on or
+    past it. A refinement that does not stay between the shot before (as
+    refined, or the beep) and the next one is refused and keeps its time.
+    """
+    out: list[RefinedShot] = []
+    before = beep_time
+    for i, t in enumerate(times):
+        found = refine_shot_time(audio, sample_rate, t, config)
+        after = times[i + 1] if i + 1 < len(times) else float("inf")
+        if found.accepted and not before + _MIN_SPACING_S < found.time < after - _MIN_SPACING_S:
+            found = RefinedShot(t, t, found.confidence, False, found.method)
+        out.append(found)
+        before = found.time if found.accepted else t
+    return out
 
 
 def _refine_envelope(
