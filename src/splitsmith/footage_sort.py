@@ -18,6 +18,10 @@ scorecards, and when no single offset stands out the camera
 ``needs_anchor``: the user names one clip's run and that pins the offset
 for the rest.
 
+What no clock decides, the run's own length may: beep to last shot is the
+stage's official time to about a tenth of a second. It only fills gaps, and
+only as a suggestion (:func:`_time_pass`).
+
 Pure: takes probed clip metadata and scorecards, returns a
 :class:`SortProposal`. No file I/O, no ffprobe.
 """
@@ -58,6 +62,9 @@ class SortClip(BaseModel):
     model: str | None = None
     #: The file's modification time: the last resort for recording order.
     modified: datetime | None = None
+    #: The shots heard after the clip's beep, seconds from it, ascending;
+    #: empty until the clip has been listened to, or when nothing was heard.
+    run_shots: list[float] = Field(default_factory=list)
 
 
 class ShooterScorecards(BaseModel):
@@ -73,6 +80,8 @@ class ShooterScorecards(BaseModel):
     covered: list[int] = Field(default_factory=list)
     #: Every stage of the shooter's project; empty when not known.
     stages: list[int] = Field(default_factory=list)
+    #: Official stage times in seconds, by stage.
+    times: dict[int, float] = Field(default_factory=dict)
 
 
 class Anchor(BaseModel):
@@ -133,6 +142,8 @@ class ClipReason(BaseModel):
     order_position: int | None = None
     order_evidence: RankEvidence | None = None
     stage_from_name: bool = False
+    # Placed by its run's length: the official time it matched.
+    stage_time: float | None = None
 
 
 class ClipProposal(BaseModel):
@@ -274,6 +285,7 @@ def propose(
     ]
     _apply_overrides(proposals, [*anchor_overrides, *overrides], by_card)
     owners = _camera_shooters(by_camera, proposals, shooters, camera_shooters, root_folder)
+    _time_pass(proposals, {c.clip_id: c for c in clips}, owners, shooters, cfg)
     _order_pass(proposals, by_camera, clocks, owners, shooters)
     _group_runs(proposals, corrected, {c.clip_id: c for c in clips}, cfg)
 
@@ -546,9 +558,25 @@ def _group_runs(
         if p.shooter is not None and p.stage is not None and p.confidence != "skipped":
             groups[(p.shooter, p.stage)].append(p)
     for (shooter, stage), members in groups.items():
-        members.sort(key=lambda p: (p.clip_id not in corrected, corrected.get(p.clip_id, _EPOCH), p.clip_id))
+        members.sort(
+            key=lambda p: (
+                p.reason.stage_time is not None,
+                p.clip_id not in corrected,
+                corrected.get(p.clip_id, _EPOCH),
+                p.clip_id,
+            )
+        )
         runs: list[list[ClipProposal]] = []
         for p in members:
+            if p.reason.stage_time is not None:
+                # Its clock says nothing, its length says this run: it joins
+                # one already here, unless the same camera filmed that one.
+                joined = next((r for r in runs if all(q.camera_key != p.camera_key for q in r)), None)
+                if joined is None:
+                    runs.append([p])
+                else:
+                    joined.append(p)
+                continue
             at = corrected.get(p.clip_id)
             first = runs[-1][0] if runs else None
             first_at = corrected.get(first.clip_id) if first else None
@@ -611,6 +639,47 @@ def _camera_shooters(
         if by_folder is not None:
             out[key] = (by_folder, "folder")
     return out
+
+
+def _fits_time(shots: Sequence[float], official: float, cfg: FootageSortConfig) -> bool:
+    """A shot at the official time, and quiet after it: a shot in the middle
+    of a longer run lands on some stage's time by chance."""
+    end = official + cfg.time_tolerance_s
+    return any(abs(t - official) <= cfg.time_tolerance_s for t in shots) and not any(
+        end < t <= official + cfg.time_quiet_s for t in shots
+    )
+
+
+def _time_pass(
+    proposals: list[ClipProposal],
+    clips: dict[str, SortClip],
+    owners: dict[str, tuple[str, CameraShooterSource]],
+    shooters: Sequence[ShooterScorecards],
+    cfg: FootageSortConfig,
+) -> None:
+    """Place a clip nothing else decided by the length of its run. Between two
+    runs scored seconds apart it chooses between those two; on a camera whose
+    shooter is known, among that shooter's stages; else among everyone's. One
+    fit is a ``medium`` suggestion, never pre-checked; two or none say
+    nothing."""
+    times = {(s.key, stage): t for s in shooters for stage, t in s.times.items() if t > 0}
+    for p in proposals:
+        shots = clips[p.clip_id].run_shots
+        if not shots or p.decided_by == "user" or p.confidence != "needs_you":
+            continue
+        pool = set(times)
+        if p.reason.issue == "ambiguous":
+            pool &= {(p.shooter, p.stage), (p.reason.rival, p.reason.rival_stage)}
+        elif p.camera_key in owners:
+            pool = {run for run in pool if run[0] == owners[p.camera_key][0]}
+        fits = [run for run in pool if _fits_time(shots, times[run], cfg)]
+        if len(fits) != 1:
+            continue
+        p.shooter, p.stage = fits[0]
+        p.confidence = "medium"
+        p.reason.issue = None
+        p.reason.rival = p.reason.rival_stage = None
+        p.reason.stage_time = times[fits[0]]
 
 
 def _order_pass(

@@ -42,12 +42,14 @@ from ..footage_sort import (
     ShooterScorecards,
     SortCamera,
     SortClip,
+    SortProposal,
     propose,
 )
 from ..match_project import VIDEO_EXTENSIONS, StageAutoMatch, atomic_write_json
 from ..runtime import ENV_CONFIG_FILE
 from ..video_match import recording_start_from_tags
 from . import footage_sort_reference as reference
+from . import footage_sort_runs as runs
 from .context import _hosted_mode_active
 
 logger = logging.getLogger(__name__)
@@ -61,6 +63,8 @@ FRAMES_JOB_KIND = "footage_sort_frames"
 SORT_DIR = "footage_sort"
 #: Reference frames, under the sort directory, shared by every scan.
 REFERENCE_DIR = "reference"
+#: The runs heard in clips, under the sort directory, shared by every scan.
+RUNS_DIR = "runs"
 
 # ``discarded``: the user dropped the review; kept for the audit trail and
 # no longer offered on Footage.
@@ -185,6 +189,8 @@ class SortView(BaseModel):
     references: list[SortReference]
     # Project reference frames still being built; polled like the strips.
     frames_pending: int
+    # Clips still to be listened to for their stage time; polled the same way.
+    runs_pending: int
     # The stored decisions, so the page edits them rather than rebuilding.
     anchors: list[Anchor]
     overrides: list[Override]
@@ -316,6 +322,7 @@ def _shooters(state: Any) -> tuple[list[ShooterScorecards], list[ShooterRef]]:
                 order=_shot_order(project),
                 covered=[s.stage_number for s in project.stages if s.videos],
                 stages=[s.stage_number for s in project.stages],
+                times={s.stage_number: s.time_seconds for s in project.stages if s.time_seconds > 0},
             )
         )
         refs.append(
@@ -397,11 +404,19 @@ def _references(state: Any, clips: list[ClipView]) -> tuple[list[SortReference],
     return out, pending
 
 
-def _view(state: Any, record: ScanRecord) -> SortView:
-    cards, refs = _shooters(state)
-    config = _config()
-    proposal = propose(
-        [c.clip for c in record.clips],
+def _propose(
+    state: Any, record: ScanRecord, cards: list[ShooterScorecards], config: FootageSortConfig
+) -> SortProposal:
+    """The engine over the stored scan and the runs heard so far."""
+    cache = _sort_dir(state) / RUNS_DIR
+    clips = []
+    for scanned in record.clips:
+        heard = runs.cached_run(cache, Path(scanned.path))
+        clips.append(
+            scanned.clip.model_copy(update={"run_shots": heard.shots}) if heard is not None else scanned.clip
+        )
+    return propose(
+        clips,
         cards,
         anchors=record.anchors,
         overrides=record.overrides,
@@ -409,6 +424,40 @@ def _view(state: Any, record: ScanRecord) -> SortView:
         root_folder=Path(record.source_dir).name,
         config=config,
     )
+
+
+def _to_hear(
+    state: Any,
+    record: ScanRecord,
+    proposal: SortProposal,
+    cards: list[ShooterScorecards],
+    config: FootageSortConfig,
+    registered: dict[Path, Registration],
+    by_fingerprint: dict[str, Registration],
+) -> list[ScannedClip]:
+    """Clips no other evidence placed, not listened to yet and not on a stage
+    already. None when no shooter has an official time to compare with."""
+    if not any(c.times for c in cards):
+        return []
+    open_ids = {p.clip_id for p in proposal.clips if p.decided_by == "engine" and p.confidence == "needs_you"}
+    cache = _sort_dir(state) / RUNS_DIR
+    out = []
+    for scanned in record.clips:
+        if (
+            scanned.clip.clip_id not in open_ids
+            or not 0 < (scanned.clip.duration or 0) <= config.time_clip_max_s
+        ):
+            continue
+        reg = _registration_of(registered, by_fingerprint, scanned.path, scanned.fingerprint)
+        if (reg is None or not reg.assigned) and runs.cached_run(cache, Path(scanned.path)) is None:
+            out.append(scanned)
+    return out
+
+
+def _view(state: Any, record: ScanRecord) -> SortView:
+    cards, refs = _shooters(state)
+    config = _config()
+    proposal = _propose(state, record, cards, config)
     by_id = {p.clip_id: p for p in proposal.clips}
     # The engine ranks a run among the clips of this sort; the import never
     # replaces a stage's primary (a clip joins as secondary). Show what the
@@ -472,6 +521,11 @@ def _view(state: Any, record: ScanRecord) -> SortView:
         ),
         references=references,
         frames_pending=frames_pending,
+        runs_pending=(
+            len(_to_hear(state, record, proposal, cards, config, registered, by_fingerprint))
+            if record.status == "ready"
+            else 0
+        ),
         anchors=record.anchors,
         overrides=record.overrides,
         camera_shooters=record.camera_shooters,
@@ -740,6 +794,7 @@ def run_footage_sort_scan(handle: Any, *, state: Any, scan_id: str) -> None:
     # The review is usable now; the compare panel's frames come first (a
     # hunt wants them before a hover preview), then the scrub strips.
     _build_frames(state, handle)
+    _hear_runs(state, handle, record)
     # Scrub strips follow, one ffmpeg call each
     # (1-3 s from a USB drive). They are files, never fields on the record,
     # so this loop cannot race the user's decisions being saved.
@@ -752,6 +807,33 @@ def run_footage_sort_scan(handle: Any, *, state: Any, scan_id: str) -> None:
             thumbnail.ensure_strip(Path(item.path), cache_dir=thumbs, duration=item.clip.duration)
         except Exception:  # noqa: BLE001 -- a preview never fails the scan
             logger.debug("footage sort: no strip for %s", item.path, exc_info=True)
+
+
+def _hear_runs(state: Any, handle: Any, record: ScanRecord) -> None:
+    """Listen to the clips nothing else placed. Files, like the strips, so it
+    cannot race the user's decisions."""
+    cards, _ = _shooters(state)
+    config = _config()
+    waiting = _to_hear(
+        state,
+        record,
+        _propose(state, record, cards, config),
+        cards,
+        config,
+        _registrations(state),
+        _fingerprint_registrations(state),
+    )
+    longest = max((t for c in cards for t in c.times.values()), default=0.0)
+    for i, item in enumerate(waiting):
+        handle.check_cancel()
+        handle.update(progress=i / len(waiting), message=f"Listening to {item.clip.filename}")
+        runs.ensure_run(
+            _sort_dir(state) / RUNS_DIR,
+            Path(item.path),
+            item.clip,
+            longest_s=longest,
+            compute=state.compute,
+        )
 
 
 def _build_frames(state: Any, handle: Any) -> None:
@@ -779,9 +861,11 @@ def _build_frames(state: Any, handle: Any) -> None:
 
 def run_footage_sort_frames(handle: Any, *, state: Any, scan_id: str) -> None:
     """Job body for ``footage_sort_frames``: the frames a view found missing
-    (a scan reopened later, an import mid-review, a re-trim)."""
-    _load(state, scan_id)
+    (a scan reopened later, an import mid-review, a re-trim), and the clips
+    it found not listened to."""
+    record = _load(state, scan_id)
     _build_frames(state, handle)
+    _hear_runs(state, handle, record)
 
 
 def _move_unassigned(
@@ -922,11 +1006,12 @@ async def get_scan(scan_id: str, request: Request) -> SortView:
     _local_only()
     state = request.app.state.splitsmith_state
     view = await run_in_threadpool(_view, state, _load(state, scan_id))
-    # A project reference without a frame: queue the one job that builds
-    # them (never extract on a request), unless one is already at it; a
-    # running scan builds them in its own pass.
+    # A project reference without a frame, or a clip not listened to (the
+    # app closed mid-scan, a decision taken back): queue the one job that
+    # does both (never on a request), unless one is already at it; a
+    # running scan does them in its own pass.
     if (
-        view.frames_pending > 0
+        (view.frames_pending > 0 or view.runs_pending > 0)
         and await state.jobs.find_active(kind=FRAMES_JOB_KIND) is None
         and await state.jobs.find_active(kind=JOB_KIND) is None
     ):

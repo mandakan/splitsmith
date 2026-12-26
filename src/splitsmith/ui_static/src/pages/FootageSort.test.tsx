@@ -63,7 +63,7 @@ function clip(
         issue: null,
         rival: null,
         rival_stage: null,
-        run_size: 1, order_rank: null, order_position: null, order_evidence: null, stage_from_name: false,
+        run_size: 1, order_rank: null, order_position: null, order_evidence: null, stage_from_name: false, stage_time: null,
       },
       ...over,
     },
@@ -133,6 +133,7 @@ function view(): SortView {
       clip("head/VID_1.mp4", 2, HEAD, { confidence: "needs_you", role: null }),
     ],
     strips_pending: 0,
+    runs_pending: 0,
     references: [
       {
         shooter: "mathias",

@@ -596,6 +596,16 @@ class FootageSortConfig(BaseModel):
     # Lead used to place an anchored clip when the scan has no trusted
     # camera to measure the typical lead from.
     default_lead_s: float = 60.0
+    # A run is a stage's when a shot is heard this close to its official time
+    # and none for ``time_quiet_s`` after. On 170 audited recordings of 13
+    # matches, detected from scratch: against every stage of the match 115
+    # named the right run, 4 a wrong one, the rest none; against the camera
+    # owner's stages alone 133 and 1. A run of nobody in the match hit some
+    # stage 29 times, so it is only ever a suggestion.
+    time_tolerance_s: float = 0.10
+    time_quiet_s: float = 3.0
+    # A clip longer than this is not listened to.
+    time_clip_max_s: float = 600.0
     # Clips of one (shooter, stage) whose corrected starts are this close
     # are one run on several cameras (shared with VideoMatchConfig).
     same_run_seconds: float = 90.0
