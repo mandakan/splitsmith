@@ -1541,6 +1541,66 @@
     "title": "ChromiumStatus",
     "type": "object"
    },
+   "ClassTime": {
+    "description": "One interval type. ``good_s`` is the shooter's best quarter and\n``lost_s`` the sum of what every slower interval took beyond it.",
+    "properties": {
+     "count": {
+      "title": "Count",
+      "type": "integer"
+     },
+     "good_s": {
+      "title": "Good S",
+      "type": "number"
+     },
+     "interval_class": {
+      "enum": [
+       "first_shot",
+       "split",
+       "transition",
+       "movement",
+       "reload",
+       "activation"
+      ],
+      "title": "Interval Class",
+      "type": "string"
+     },
+     "lost_per_stage_s": {
+      "title": "Lost Per Stage S",
+      "type": "number"
+     },
+     "lost_s": {
+      "title": "Lost S",
+      "type": "number"
+     },
+     "median_s": {
+      "title": "Median S",
+      "type": "number"
+     },
+     "slowest": {
+      "items": {
+       "$ref": "#/components/schemas/SlowInterval"
+      },
+      "title": "Slowest",
+      "type": "array"
+     },
+     "stage_dependent": {
+      "title": "Stage Dependent",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "count",
+     "good_s",
+     "interval_class",
+     "lost_per_stage_s",
+     "lost_s",
+     "median_s",
+     "slowest",
+     "stage_dependent"
+    ],
+    "title": "ClassTime",
+    "type": "object"
+   },
    "CleanupCategory": {
     "description": "Logical buckets the user can independently toggle.\n\nThe string values are the wire format -- CLI flags use them with the\n``-`` separator (``exports-light``, ``audit-data``) and the SPA passes\nthem through unchanged. Adding a new bucket means: extend this enum,\nextend the glob mapping in :func:`_iter_paths`, and add the SPA\ncheckbox + CLI flag.",
     "enum": [
@@ -6616,6 +6676,91 @@
     "title": "MatchStagesResponse",
     "type": "object"
    },
+   "MatchTime": {
+    "description": "One match in date order. A figure with too few intervals is ``None``.",
+    "properties": {
+     "draw_s": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Draw S"
+     },
+     "match_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Match Date"
+     },
+     "match_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Match Id"
+     },
+     "match_name": {
+      "title": "Match Name",
+      "type": "string"
+     },
+     "slug": {
+      "title": "Slug",
+      "type": "string"
+     },
+     "split_s": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Split S"
+     },
+     "stage_count": {
+      "title": "Stage Count",
+      "type": "integer"
+     },
+     "transition_s": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Transition S"
+     }
+    },
+    "required": [
+     "draw_s",
+     "match_date",
+     "match_id",
+     "match_name",
+     "slug",
+     "split_s",
+     "stage_count",
+     "transition_s"
+    ],
+    "title": "MatchTime",
+    "type": "object"
+   },
    "MenuItem": {
     "properties": {
      "default": {
@@ -9299,6 +9444,67 @@
     "title": "ShooterStageEditResult",
     "type": "object"
    },
+   "ShooterTime": {
+    "description": "``shooter_id`` is ``None`` when the account has not said who it is.",
+    "properties": {
+     "classes": {
+      "items": {
+       "$ref": "#/components/schemas/ClassTime"
+      },
+      "title": "Classes",
+      "type": "array"
+     },
+     "matches": {
+      "items": {
+       "$ref": "#/components/schemas/MatchTime"
+      },
+      "title": "Matches",
+      "type": "array"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "shooter_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shooter Id"
+     },
+     "stage_count": {
+      "default": 0,
+      "title": "Stage Count",
+      "type": "integer"
+     },
+     "you": {
+      "default": false,
+      "title": "You",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "classes",
+     "matches",
+     "name",
+     "shooter_id",
+     "stage_count",
+     "you"
+    ],
+    "title": "ShooterTime",
+    "type": "object"
+   },
    "SkipStageRequest": {
     "description": "Body for POST /api/stages/{n}/skip. Toggles ``stage.skipped``.",
     "properties": {
@@ -9311,6 +9517,62 @@
      "skipped"
     ],
     "title": "SkipStageRequest",
+    "type": "object"
+   },
+   "SlowInterval": {
+    "description": "One interval, with what a link to its shot needs.",
+    "properties": {
+     "at_s": {
+      "title": "At S",
+      "type": "number"
+     },
+     "match_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Match Id"
+     },
+     "match_name": {
+      "title": "Match Name",
+      "type": "string"
+     },
+     "seconds": {
+      "title": "Seconds",
+      "type": "number"
+     },
+     "shot_number": {
+      "title": "Shot Number",
+      "type": "integer"
+     },
+     "slug": {
+      "title": "Slug",
+      "type": "string"
+     },
+     "stage_name": {
+      "title": "Stage Name",
+      "type": "string"
+     },
+     "stage_number": {
+      "title": "Stage Number",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "at_s",
+     "match_id",
+     "match_name",
+     "seconds",
+     "shot_number",
+     "slug",
+     "stage_name",
+     "stage_number"
+    ],
+    "title": "SlowInterval",
     "type": "object"
    },
    "SortCamera": {
@@ -18909,6 +19171,53 @@
      }
     },
     "summary": "List Shooters"
+   }
+  },
+  "/api/me/time": {
+   "get": {
+    "description": "Where one shooter's time goes across the account's matches, from their\nchecked stages: you, or ``shooter_id``. ``shooter_id`` is ``None`` in the\nanswer when the account has not said who it is. Writes nothing.",
+    "operationId": "get_shooter_time_api_me_time_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "shooter_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Shooter Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ShooterTime"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Shooter Time"
    }
   },
   "/api/models/status": {

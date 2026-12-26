@@ -22,6 +22,7 @@ import type {
   ServerHealth,
   ShooterBookEntryView,
   ShooterRosterRow,
+  ShooterTime,
 } from "../api";
 
 export const meApi = {
@@ -181,6 +182,10 @@ export const meApi = {
 
   /** Everyone you have filmed (the Shooters page): one row per SSI id. */
   listShooters: () => request<{ rows: ShooterRosterRow[] }>("/api/me/shooters"),
+
+  /** Where a shooter's time goes across every checked stage: you without an id. */
+  getShooterTime: (shooterId: number | null) =>
+    request<ShooterTime>(`/api/me/time${shooterId == null ? "" : `?shooter_id=${shooterId}`}`),
 
   putShooterBookEntry: (shooterId: number, body: { accent?: string | null; club?: string | null; label?: string | null }) =>
     request<ShooterBookEntryView>(`/api/me/shooter-book/${shooterId}`, { method: "PUT", json: body }),

@@ -71,6 +71,7 @@ const AdminWorkers = lazyPage(() => import("@/pages/AdminWorkers"), "AdminWorker
 const AdminAccess = lazyPage(() => import("@/pages/AdminAccess"), "AdminAccess");
 const Account = lazyPage(() => import("@/pages/Account"), "Account");
 const You = lazyPage(() => import("@/pages/You"), "You");
+const AcrossMatches = lazyPage(() => import("@/pages/AcrossMatches"), "AcrossMatches");
 const Shooters = lazyPage(() => import("@/pages/Shooters"), "Shooters");
 const StageDetails = lazyPage(() => import("@/pages/StageDetails"), "StageDetails");
 const Results = lazyPage(() => import("@/pages/Results"), "Results");
@@ -362,6 +363,9 @@ export function App() {
           <Route path="you" element={<You />} />
           {/* Everyone you have filmed (spec 2026-10-09): both modes, account level. */}
           <Route path="shooters" element={<Shooters />} />
+          {/* One shooter's time over every match: yours without an id. */}
+          <Route path="time" element={<AcrossMatches />} />
+          <Route path="time/:shooterId" element={<AcrossMatches />} />
           {/* Device-flow approval screen (#719). Under RootLayout so it
               carries the account chip -- the operator needs to see which
               account they are approving for. */}

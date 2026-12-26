@@ -69,6 +69,7 @@ Film the same stage with your squad and watch the runs side by side, all startin
 - **Splits:** time, split and type for every shot, in step with the video.
 - **Breakdown:** draw, movement, reloads and activations as regions on a timeline. Splitsmith proposes draw, movement and reloads. You keep them, drag an edge or draw your own.
 - **Coach:** where the time went on each stage, set against your own match, with notes on stages and shots.
+- **Your time:** the same across every match you have checked: the seconds each kind of interval costs you against your own best quarter, and the slowest ones to look at.
 - **Compare:** [your squad on one screen](#your-squad-on-one-screen), playing in sync.
 
 ![Breakdown: draw, movement and reload proposals under the shots](https://raw.githubusercontent.com/mandakan/splitsmith/main/site/img/breakdown.webp)

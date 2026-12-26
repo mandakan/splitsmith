@@ -739,6 +739,18 @@ class HighlightConfig(BaseModel):
     max_candidates: int = 20
 
 
+class AcrossMatchesConfig(BaseModel):
+    """How much a shooter must have before their figures across matches are
+    shown (``across_matches.py``)."""
+
+    #: Intervals of a type before its good level (the best quarter) is given.
+    min_intervals: int = Field(default=8, ge=4)
+    #: Intervals of a type in one match before that match's median is given.
+    min_per_match: int = Field(default=3, ge=1)
+    #: How many of a type's slowest intervals are listed.
+    slowest: int = Field(default=5, ge=1)
+
+
 class CoachAutoClassifyConfig(BaseModel):
     """Gap-time thresholds for the Coach interval auto-classifier (#160).
 

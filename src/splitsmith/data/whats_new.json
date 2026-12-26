@@ -1,6 +1,12 @@
 {
   "entries": [
     {
+      "id": "time-across-matches",
+      "date": "2026-12-26",
+      "title": "See where your time goes across matches",
+      "body": "Open Your time from the account menu. It compares every interval with your own best quarter over all your checked stages, and links the slowest ones to Breakdown."
+    },
+    {
       "id": "sort-by-stage-time",
       "date": "2026-12-26",
       "title": "Sort footage by stage time",

@@ -14,10 +14,14 @@ import logging
 from typing import Annotated
 
 from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, ValidationError
 
 from ..account_profile import AccountProfile, AccountProfileStore, EmptyAccountProfileStore
+from ..across_matches import ShooterTime, shooter_time
+from ..coach import auto_classify_config
+from ..config import AcrossMatchesConfig
 from ..identity import CLUB_MAX_CHARS, LOGO_MAX_BYTES, ShooterIdentity
 from ..look.brand import BrandError
 from ..looks import BRAND_LINE_MAX, LookBrand
@@ -279,3 +283,30 @@ async def list_shooters(request: Request) -> JSONResponse:
     book = await _book(request).snapshot()
     rows = shooter_roster.build_roster(seen, book, you.shooter_id if you is not None else None)
     return JSONResponse({"rows": [row.to_json() for row in rows]})
+
+
+@router.get("/api/me/time", response_model=ShooterTime)
+async def get_shooter_time(
+    request: Request, shooter_id: Annotated[int | None, Query()] = None
+) -> ShooterTime:
+    """Where one shooter's time goes across the account's matches, from their
+    checked stages: you, or ``shooter_id``. ``shooter_id`` is ``None`` in the
+    answer when the account has not said who it is. Writes nothing."""
+    from . import checked_matches, shooter_roster
+
+    state = request.app.state.splitsmith_state
+    you = await state.scoreboard_identity.load()
+    you_id = you.shooter_id if you is not None else None
+    wanted = shooter_id if shooter_id is not None else you_id
+    if wanted is None:
+        return ShooterTime()
+    if _hosted_mode_active():
+        matches = await checked_matches.hosted_matches(state.matches_store, state.project_state, wanted)
+    else:
+        matches = await run_in_threadpool(checked_matches.local_matches, shooter_roster.local_roots(), wanted)
+    result = shooter_time(matches, coach=auto_classify_config(), config=AcrossMatchesConfig())
+    newest = max(matches, key=lambda m: m.updated_at, default=None)
+    result.shooter_id = wanted
+    result.you = wanted == you_id
+    result.name = newest.shooter_name if newest is not None else None
+    return result
