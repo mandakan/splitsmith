@@ -344,15 +344,16 @@ def test_a_count_no_scorecard_reported_is_a_dash_not_a_zero() -> None:
     assert coverage_lines(summary) == ["Scores from 1 of 2 stages"]
 
 
-def test_a_manual_time_and_a_dq_are_explained_on_the_card() -> None:
+def test_a_dq_is_explained_on_the_card_and_a_typed_time_is_not_marked() -> None:
     dq = CARD.model_copy(update={"dq": True})
     manual = TileStageData(label="X", stage_number=1, stage_time_seconds=9.0, stage_time_is_manual=True)
     summary = build_match_summary(
         [("One", manual), ("Two", _tile(2, time=11.0, card=dq))], title="M", label="X"
     )
     lines = coverage_lines(summary)
-    assert "* stage time entered by hand" in lines
     assert "DQ on stage 2" in lines
+    assert not any("by hand" in line for line in lines)
+    assert row_cells(summary.rows[0])[2] == "9.00"
 
 
 def test_the_render_encodes_the_match_summary_before_the_closing_card(tmp_path) -> None:

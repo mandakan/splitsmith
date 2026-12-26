@@ -141,7 +141,7 @@ def splits_html(s) -> str:
 def time_text(s) -> str:
     if s.time_s is None:
         return ""
-    return f"{s.time_s:.2f}s" + (" (manual)" if s.manual else "")
+    return f"{s.time_s:.2f}s"
 
 
 # --- variant 1: two columns, scoring | splits -------------------------

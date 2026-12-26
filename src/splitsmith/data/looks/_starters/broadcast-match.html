@@ -81,7 +81,7 @@
 
   var head = '<tr><th>#</th><th>Stage</th><th>Time</th><th>HF</th><th>%</th><th class="wide">Draw</th><th class="wide">Avg</th></tr>';
   $('table').innerHTML = head + M.rows.map(function (r) {
-    var time = r.time_seconds == null ? '-' : two(r.time_seconds) + (r.time_is_manual ? '*' : '');
+    var time = r.time_seconds == null ? '-' : two(r.time_seconds);
     var name = document.createElement('span');
     name.textContent = r.name;
     return '<tr' + (r.dq ? ' style="color:' + T.accent + '"' : '') + '><td>' + r.number + '</td><td>' + name.innerHTML +
@@ -96,7 +96,7 @@
     return '<span style="color:' + colour[k] + '">' + k + ' ' + (v == null ? '-' : v) + '</span>';
   }).join('') : '';
   $('coverage').textContent = 'Splits from ' + M.split_stages + ' of ' + M.rows.length + ' stages, scores from ' +
-    M.scored_stages + (M.rows.some(function (r) { return r.time_is_manual; }) ? '; * time entered by hand' : '');
+    M.scored_stages;
 
   window.__splitsmithFit = function () {
     var t = $('title'), size = parseFloat(getComputedStyle(t).fontSize);

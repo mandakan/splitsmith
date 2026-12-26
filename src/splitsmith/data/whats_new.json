@@ -1,6 +1,12 @@
 {
   "entries": [
     {
+      "id": "no-manual-tag",
+      "date": "2026-12-26",
+      "title": "No (manual) beside stage times",
+      "body": "A stage time you typed in now looks like any other in the stage and match summaries of an exported video. The * and its note are gone too."
+    },
+    {
       "id": "results-pdf-more-matches",
       "date": "2026-12-26",
       "title": "Results PDF import reads more matches",
