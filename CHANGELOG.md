@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.93.0](https://github.com/mandakan/splitsmith/compare/v0.92.0...v0.93.0) (2026-12-26)
+
+
+### Features
+
+* **coach:** mark a shot as a make-up ([#1815](https://github.com/mandakan/splitsmith/issues/1815)) ([e020350](https://github.com/mandakan/splitsmith/commit/e020350d0269a5e25c502c2a08daf1429a98df2d))
+* **footage-sort:** suggest a stage from the length of the run ([#1816](https://github.com/mandakan/splitsmith/issues/1816)) ([149f2ec](https://github.com/mandakan/splitsmith/commit/149f2ec7b18beb0f9d781d5ffa885355948cd69d))
+* **ui:** your time across matches ([#1817](https://github.com/mandakan/splitsmith/issues/1817)) ([fa107a3](https://github.com/mandakan/splitsmith/commit/fa107a3e343ec6508c6c853231073bed2efd9780))
+
+
+### Documentation
+
+* README for people who shoot, with direct download links and the squad grid ([#1812](https://github.com/mandakan/splitsmith/issues/1812)) ([f1831a3](https://github.com/mandakan/splitsmith/commit/f1831a33fd80ea5a66b0899d4586c6ba8c38b481))
+* **site:** download buttons first, terminal commands folded away ([#1814](https://github.com/mandakan/splitsmith/issues/1814)) ([f87a60e](https://github.com/mandakan/splitsmith/commit/f87a60e7c5db0499eee929dcec859cfdc57654e9))
+
 ## [0.92.0](https://github.com/mandakan/splitsmith/compare/v0.91.0...v0.92.0) (2026-12-26)
 
 
