@@ -1652,6 +1652,9 @@ export interface CoachStageDistributions {
   first_shot_s: number | null;
 }
 
+/** Where one shooter's time goes across their checked matches. */
+export type ShooterTime = Schema["ShooterTime"];
+
 export interface CoachMatchDistributions {
   distributions: CoachIntervalDistribution[];
   first_shot_seconds: number[];

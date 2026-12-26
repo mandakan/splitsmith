@@ -3371,6 +3371,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Shooter Time
+         * @description Where one shooter's time goes across the account's matches, from their
+         *     checked stages: you, or ``shooter_id``. ``shooter_id`` is ``None`` in the
+         *     answer when the account has not said who it is. Writes nothing.
+         */
+        get: operations["get_shooter_time_api_me_time_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/models/status": {
         parameters: {
             query?: never;
@@ -7759,6 +7781,32 @@ export interface components {
             installed: boolean;
         };
         /**
+         * ClassTime
+         * @description One interval type. ``good_s`` is the shooter's best quarter and
+         *     ``lost_s`` the sum of what every slower interval took beyond it.
+         */
+        ClassTime: {
+            /** Count */
+            count: number;
+            /** Good S */
+            good_s: number;
+            /**
+             * Interval Class
+             * @enum {string}
+             */
+            interval_class: "first_shot" | "split" | "transition" | "movement" | "reload" | "activation";
+            /** Lost Per Stage S */
+            lost_per_stage_s: number;
+            /** Lost S */
+            lost_s: number;
+            /** Median S */
+            median_s: number;
+            /** Slowest */
+            slowest: components["schemas"]["SlowInterval"][];
+            /** Stage Dependent */
+            stage_dependent: boolean;
+        };
+        /**
          * CleanupCategory
          * @description Logical buckets the user can independently toggle.
          *
@@ -10160,6 +10208,28 @@ export interface components {
             /** Stages */
             stages: components["schemas"]["MatchStageDefinition"][];
         };
+        /**
+         * MatchTime
+         * @description One match in date order. A figure with too few intervals is ``None``.
+         */
+        MatchTime: {
+            /** Draw S */
+            draw_s: number | null;
+            /** Match Date */
+            match_date: string | null;
+            /** Match Id */
+            match_id: string | null;
+            /** Match Name */
+            match_name: string;
+            /** Slug */
+            slug: string;
+            /** Split S */
+            split_s: number | null;
+            /** Stage Count */
+            stage_count: number;
+            /** Transition S */
+            transition_s: number | null;
+        };
         /** MenuItem */
         MenuItem: {
             /** Default */
@@ -11357,12 +11427,58 @@ export interface components {
             videos_unassigned: number;
         };
         /**
+         * ShooterTime
+         * @description ``shooter_id`` is ``None`` when the account has not said who it is.
+         */
+        ShooterTime: {
+            /** Classes */
+            classes: components["schemas"]["ClassTime"][];
+            /** Matches */
+            matches: components["schemas"]["MatchTime"][];
+            /** Name */
+            name: string | null;
+            /** Shooter Id */
+            shooter_id: number | null;
+            /**
+             * Stage Count
+             * @default 0
+             */
+            stage_count: number;
+            /**
+             * You
+             * @default false
+             */
+            you: boolean;
+        };
+        /**
          * SkipStageRequest
          * @description Body for POST /api/stages/{n}/skip. Toggles ``stage.skipped``.
          */
         SkipStageRequest: {
             /** Skipped */
             skipped: boolean;
+        };
+        /**
+         * SlowInterval
+         * @description One interval, with what a link to its shot needs.
+         */
+        SlowInterval: {
+            /** At S */
+            at_s: number;
+            /** Match Id */
+            match_id: string | null;
+            /** Match Name */
+            match_name: string;
+            /** Seconds */
+            seconds: number;
+            /** Shot Number */
+            shot_number: number;
+            /** Slug */
+            slug: string;
+            /** Stage Name */
+            stage_name: string;
+            /** Stage Number */
+            stage_number: number;
         };
         /** SortCamera */
         SortCamera: {
@@ -17688,6 +17804,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    get_shooter_time_api_me_time_get: {
+        parameters: {
+            query?: {
+                shooter_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShooterTime"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -56,6 +56,7 @@ export function AccountMenu({ className, align = "right" }: { className?: string
   const close = () => setOpen(false);
   const items: { to: string; label: string }[] = [
     { to: "/you", label: "You" },
+    { to: "/time", label: "Your time" },
     { to: "/shooters", label: "Shooters" },
     { to: "/you#brand", label: "Branding" },
     ...(mode === "hosted" ? [{ to: "/account", label: "Account" }] : []),

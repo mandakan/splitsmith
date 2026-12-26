@@ -6,6 +6,7 @@
  * their row says so and cannot be edited here. Account level, both modes.
  */
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { ShooterSheet, type SheetShooter } from "@/components/shooters/ShooterSheet";
 import { Avatar } from "@/components/ui/AvatarStack";
@@ -30,6 +31,7 @@ function sheetShooter(row: ShooterRosterRow): SheetShooter | null {
 
 export function Shooters() {
   const { mode } = useDeploymentMode();
+  const navigate = useNavigate();
   const [rows, setRows] = useState<ShooterRosterRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<SheetShooter | null>(null);
@@ -70,7 +72,7 @@ export function Shooters() {
           <thead>
             <tr>
               <Th>Shooter</Th>
-              <Th>Club</Th>
+              <Th className="max-sm:hidden">Club</Th>
               <Th align="right">
                 <span className="sr-only">Actions</span>
               </Th>
@@ -89,20 +91,27 @@ export function Shooters() {
                       logo={row.logo_url}
                     />
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2 text-md text-ink">
+                      <div className="flex flex-wrap items-center gap-x-2 text-md text-ink">
                         <span className="truncate">{row.name}</span>
                         {row.you ? <Chip tick="muted">You</Chip> : null}
                       </div>
                       <div className="text-sm text-muted">{rowNote(row)}</div>
+                      {/* The Club column's place on a phone. */}
+                      {row.club ? <div className="text-sm text-ink-2 sm:hidden">{row.club}</div> : null}
                     </div>
                   </div>
                 </Td>
-                <Td>{row.club ?? <span className="text-muted">-</span>}</Td>
+                <Td className="max-sm:hidden">{row.club ?? <span className="text-muted">-</span>}</Td>
                 <Td className="text-right">
                   {canEdit(row) ? (
-                    <Button size="sm" variant="default" onClick={() => setEditing(sheetShooter(row))}>
-                      Edit
-                    </Button>
+                    <div className="flex justify-end gap-2">
+                      <Button size="sm" variant="default" onClick={() => navigate(`/time/${row.shooter_id}`)}>
+                        Time
+                      </Button>
+                      <Button size="sm" variant="default" onClick={() => setEditing(sheetShooter(row))}>
+                        Edit
+                      </Button>
+                    </div>
                   ) : null}
                 </Td>
               </Tr>

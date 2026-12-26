@@ -45,7 +45,7 @@ function renderMenu() {
 }
 
 describe("AccountMenu", () => {
-  it("shows your logo and opens You, Shooters and Branding locally", async () => {
+  it("shows your logo and opens You, Your time, Shooters and Branding locally", async () => {
     const { container } = renderMenu();
     await waitFor(() =>
       expect(container.querySelector("img")?.getAttribute("src")).toBe(
@@ -56,6 +56,7 @@ describe("AccountMenu", () => {
     const items = await screen.findAllByRole("menuitem");
     expect(items.map((i) => [i.textContent, i.getAttribute("href")])).toEqual([
       ["You", "/you"],
+      ["Your time", "/time"],
       ["Shooters", "/shooters"],
       ["Branding", "/you#brand"],
     ]);
