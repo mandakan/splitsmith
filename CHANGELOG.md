@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.93.1](https://github.com/mandakan/splitsmith/compare/v0.93.0...v0.93.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **cli:** the second timing pass never reorders shots ([#1818](https://github.com/mandakan/splitsmith/issues/1818)) ([2096a70](https://github.com/mandakan/splitsmith/commit/2096a70f75419c1583d21da91eb279061480dea2))
+
 ## [0.93.0](https://github.com/mandakan/splitsmith/compare/v0.92.0...v0.93.0) (2026-12-26)
 
 
