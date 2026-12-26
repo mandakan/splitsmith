@@ -17,6 +17,7 @@ from splitsmith.coach import (
     classify_intervals_in_models,
     heal_unclassified,
     is_classification_stale,
+    likely_makeups,
     read_coach_fields,
     reload_hinted,
     statistic_splits,
@@ -500,3 +501,48 @@ def test_gap_overlaps_reload_counts_confirmed_regions_only() -> None:
     assert gap_overlaps_reload(1.0, 4.0, [manual]) is True
     assert gap_overlaps_reload(1.0, 4.0, [auto, manual]) is True
     assert gap_overlaps_reload(3.5, 4.0, [manual]) is False  # touching is not overlapping
+
+
+# ---------------------------------------------------------------------------
+# Make-ups: a mark beside the class
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class _Interval:
+    split: float
+    interval_class: str | None
+    makeup: bool = False
+
+
+def test_a_makeup_is_no_split_statistic_classified_or_not() -> None:
+    classified = [_Interval(1.2, "first_shot"), _Interval(0.2, "split"), _Interval(0.6, "split", makeup=True)]
+    assert statistic_splits(classified) == [0.2]
+    unclassified = [_Interval(1.2, None), _Interval(0.2, None), _Interval(0.6, None, makeup=True)]
+    assert statistic_splits(unclassified) == [0.2]
+
+
+def test_reclassifying_keeps_the_makeup_mark() -> None:
+    shots = [{"ms_after_beep": 1000}, {"ms_after_beep": 1600, "makeup": True}]
+    classify_intervals_in_dicts(shots, CoachAutoClassifyConfig())
+    assert shots[1]["interval_class"] == "split"
+    assert shots[1]["makeup"] is True
+
+
+# Three pairs, and a shot standing alone 0.5 s after the second pair.
+_PAIRS = [1.5, 1.7, 2.6, 2.8, 3.3, 4.2, 4.4]
+
+
+def test_likely_makeups_finds_the_shot_that_stands_alone() -> None:
+    assert likely_makeups(_PAIRS, expected_rounds=6, config=CoachAutoClassifyConfig()) == {4}
+
+
+@pytest.mark.parametrize(("expected", "marked"), [(None, 0), (0, 0), (7, 0), (8, 0), (6, 1)])
+def test_likely_makeups_says_nothing_without_a_surplus(expected: int | None, marked: int) -> None:
+    config = CoachAutoClassifyConfig()
+    assert likely_makeups(_PAIRS, expected_rounds=expected, marked=marked, config=config) == set()
+
+
+def test_likely_makeups_never_exceeds_the_surplus_and_takes_the_closest() -> None:
+    times = [1.5, 1.7, 2.6, 2.8, 3.5, 4.4, 4.6, 5.1, 6.0, 6.2]
+    assert likely_makeups(times, expected_rounds=9, config=CoachAutoClassifyConfig()) == {7}

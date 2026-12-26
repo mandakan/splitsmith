@@ -156,4 +156,15 @@ describe("timeBudget on a broken-down stage (#1528)", () => {
     expect(table.vsMatch).toBeNull();
     expect(table.outliers).toEqual([]);
   });
+
+  it("gives a make-up its own part, and the sum stays the stage time", () => {
+    const run = shots([1.5, 1.7, 2.3, 2.5], ["first_shot", "split", "split", "split"]);
+    run[2].makeup = true;
+    const b = timeBudget(run, DIST);
+    const makeup = b.segments.find((s) => s.cls === "makeup")!;
+    expect(makeup.seconds).toBeCloseTo(0.6);
+    expect(makeup.vsMatch).toBeNull();
+    expect(b.segments.find((s) => s.cls === "split")!.count).toBe(2);
+    expect(b.segments.reduce((n, s) => n + s.seconds, 0)).toBeCloseTo(2.5);
+  });
 });

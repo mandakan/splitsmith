@@ -1533,6 +1533,11 @@ export interface CoachShot {
   coaching_note: string | null;
   stale: boolean;
   reload_hint: boolean;
+  /** Marked a make-up: it repaired an earlier hit, so it is no split. Absent
+   *  from servers before the mark existed. */
+  makeup?: boolean;
+  /** Looks like a make-up on a stage shot with more rounds than its minimum. */
+  makeup_hint?: boolean;
   /** Inside a movement region; absent from servers before 0.6x. */
   moving?: boolean;
 }
@@ -1662,6 +1667,7 @@ export interface CoachShotPatch {
   interval_class_source?: CoachIntervalClassSource | null;
   clear_class?: boolean;
   improvement_flag?: boolean | null;
+  makeup?: boolean;
   coaching_note?: string | null;
   clear_note?: boolean;
   /** Set by ``patchStageShotCoach`` on the positional fallback only --

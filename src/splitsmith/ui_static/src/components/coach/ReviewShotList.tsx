@@ -12,13 +12,13 @@ import { useEffect, useRef } from "react";
 
 import { SaveNotice } from "@/components/coach/SaveNotice";
 import { Button } from "@/components/ui/button";
+import { ShotClassChip } from "@/components/coach/ShotClassChip";
 import { Chip } from "@/components/ui/Chip";
 import { Label } from "@/components/ui/Label";
 import type { CoachShot } from "@/lib/api";
 import { nearestScrollTop } from "@/lib/breakdown";
 import { shotOrdinal } from "@/lib/coachReview";
-import { gapTier, type TierBaselines } from "@/lib/splits";
-import { BUDGET_LABEL, BUDGET_TICK } from "@/lib/timeBudget";
+import { shotTier, type TierBaselines } from "@/lib/splits";
 import { useNoteAutosave } from "@/lib/useNoteAutosave";
 import { cn } from "@/lib/utils";
 
@@ -73,7 +73,7 @@ export function ReviewShotList({
       </div>
       <div ref={listRef} className="relative max-h-[70vh] overflow-y-auto">
         {shots.map((shot) => {
-          const tier = gapTier(shot.split, shot.interval_class, baselines);
+          const tier = shotTier(shot, baselines);
           const active = shot.shot_number === activeShotNumber;
           return (
             <div key={shot.id ?? `n${shot.shot_number}`} className="border-b border-rule last:border-b-0">
@@ -92,7 +92,7 @@ export function ReviewShotList({
                 <span className="text-right">{shot.time_from_beep.toFixed(2)}</span>
                 <span className={cn("text-right font-medium", tier ? TIER_TEXT[tier.label] : "text-ink")}>{shot.split.toFixed(3)}</span>
                 <span className="flex min-w-0 items-center gap-1.5 font-sans">
-                  {shot.interval_class ? <Chip tick={BUDGET_TICK[shot.interval_class]}>{BUDGET_LABEL[shot.interval_class]}</Chip> : null}
+                  <ShotClassChip shot={shot} />
                   {shot.improvement_flag ? <Chip tone="warn">Flagged</Chip> : null}
                   {!active && shot.coaching_note ? (
                     <span className="min-w-0 truncate text-muted" title={shot.coaching_note}>

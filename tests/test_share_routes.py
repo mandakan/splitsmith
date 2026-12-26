@@ -690,7 +690,7 @@ def test_share_stage_compare_happy_path(
     assert "video_path" not in shooter
     assert shooter["shots"], "expected at least one shot in the response"
     for shot in shooter["shots"]:
-        assert set(shot.keys()) == {"shot_number", "time_after_beep", "source", "interval_class"}
+        assert set(shot.keys()) == {"shot_number", "time_after_beep", "source", "interval_class", "makeup"}
     assert not client.cookies
 
 

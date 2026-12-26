@@ -15,6 +15,7 @@ export type ChipTick =
   | "fire"
   | "reload"
   | "activation"
+  | "makeup"
   | "muted"
   | "neutral";
 
@@ -29,6 +30,7 @@ export const CHIP_TICK_BG: Record<ChipTick, string> = {
   fire: "bg-done",
   reload: "bg-live",
   activation: "bg-ink-2",
+  makeup: "bg-makeup",
   muted: "bg-muted",
   // No hue and no meaning: a fact about a row (a region's source) that is
   // not a budget class, a state or a kind.
@@ -44,6 +46,7 @@ export const HUE_FILL: Record<ChipTick, string> = {
   fire: "bg-done text-bg",
   reload: "bg-live text-bg",
   activation: "bg-ink-2 text-bg",
+  makeup: "bg-makeup text-bg",
   muted: "bg-surface-3 text-ink-2",
   neutral: "bg-ink text-bg",
 };
@@ -57,6 +60,7 @@ export const HUE_REGION: Record<ChipTick, string> = {
   fire: "bg-done/30 border-done",
   reload: "bg-live/30 border-live",
   activation: "bg-ink-2/20 border-ink-2",
+  makeup: "bg-makeup/30 border-makeup",
   muted: "bg-muted/20 border-muted",
   neutral: "bg-ink/20 border-ink",
 };
@@ -70,6 +74,7 @@ export const HUE_STRIP: Record<ChipTick, string> = {
   fire: "bg-done/30",
   reload: "bg-live",
   activation: "bg-ink-2/25",
+  makeup: "bg-makeup/30",
   muted: "bg-muted/25",
   neutral: "bg-ink/25",
 };
@@ -83,6 +88,7 @@ export const HUE_TONE: Record<ChipTick, string> = {
   fire: "text-done border-done/40 bg-done/10",
   reload: "text-live border-live/40 bg-live/10",
   activation: "text-ink-2 border-rule-strong bg-surface-3",
+  makeup: "text-makeup border-makeup/40 bg-makeup/10",
   muted: "text-ink-2 border-rule-strong bg-surface-3",
   neutral: "text-ink border-rule-strong bg-surface-3",
 };
@@ -98,6 +104,7 @@ export const HUE_PATTERN: Record<ChipTick, string> = {
   fire: "",
   reload: "hue-hatch",
   activation: "hue-lines",
+  makeup: "hue-bars",
   muted: "",
   neutral: "",
 };

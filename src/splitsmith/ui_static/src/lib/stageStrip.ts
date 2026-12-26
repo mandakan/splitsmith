@@ -12,7 +12,7 @@ import type { ChipTick } from "@/components/ui/Chip";
 import type { CoachShot, StageEvent, StageEventKind } from "@/lib/api";
 import { shotOrdinal } from "@/lib/coachReview";
 import { confirmedEvents } from "@/lib/events";
-import { BUDGET_LABEL, BUDGET_TICK, type BudgetClass } from "@/lib/timeBudget";
+import { budgetClass, BUDGET_LABEL, BUDGET_TICK, type BudgetClass } from "@/lib/timeBudget";
 
 /** A tap this close to a shot's tick, in px, lands on the shot. */
 export const STRIP_SNAP_PX = 10;
@@ -49,8 +49,8 @@ export interface StripGeometry {
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
-export function shotLabel(shot: Pick<CoachShot, "shot_number" | "time_from_beep" | "interval_class">): string {
-  const cls: BudgetClass = shot.interval_class ?? "unclassified";
+export function shotLabel(shot: Pick<CoachShot, "shot_number" | "time_from_beep" | "interval_class" | "makeup">): string {
+  const cls = budgetClass(shot);
   return `Shot ${shotOrdinal(shot.shot_number)}, ${shot.time_from_beep.toFixed(2)} s, ${BUDGET_LABEL[cls].toLowerCase()}`;
 }
 
@@ -65,7 +65,7 @@ export function stripGeometry(
   const longest = Math.max(stageTime, last);
   const duration = longest > 0 ? longest : 1;
   const ticks = ordered.map((s) => {
-    const cls: BudgetClass = s.interval_class ?? "unclassified";
+    const cls = budgetClass(s);
     return {
       shotNumber: s.shot_number,
       t: s.time_from_beep,

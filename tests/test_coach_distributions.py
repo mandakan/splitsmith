@@ -230,3 +230,12 @@ def test_stage_distribution_percentiles_known_quartiles(cfg: CoachAutoClassifyCo
     assert splits.count == 5
     assert splits.p25_s == pytest.approx(expected_p25)
     assert splits.p75_s == pytest.approx(expected_p75)
+
+
+def test_a_makeup_is_in_no_distribution(cfg: CoachAutoClassifyConfig) -> None:
+    shots = [_shot(1, 1500), _shot(2, 1700), _shot(3, 2300, makeup=True), _shot(4, 2500)]
+    out = match_distributions(stages=[(1, "K-vallen", shots)], config=cfg)
+    by_class = {d.interval_class: d for d in out.distributions}
+    assert by_class["split"].count == 2
+    assert by_class["split"].p90_s == pytest.approx(0.2)
+    assert [t.shot_number for t in out.top_splits] == [2, 4]

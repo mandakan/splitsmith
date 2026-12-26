@@ -17,7 +17,7 @@ import {
   type TierBaselines,
   beepElapsed,
   currentShotIndex,
-  gapTier,
+  shotTier,
 } from "@/lib/splits";
 import { cn } from "@/lib/utils";
 
@@ -53,7 +53,7 @@ export function ShotTicker({ shots, beepTime, time, baselines }: ShotTickerProps
     return () => window.clearTimeout(t);
   }, [shot]);
 
-  const tier = shot ? gapTier(shot.split, shot.interval_class, baselines) : null;
+  const tier = shot ? shotTier(shot, baselines) : null;
 
   return (
     <div

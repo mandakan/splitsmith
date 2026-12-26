@@ -10,7 +10,7 @@
  * baseline can be swapped in later without touching consumers.
  */
 import { HUE_TONE } from "@/components/ui/chipTicks";
-import type { CoachIntervalClass, CoachMatchDistributions } from "@/lib/api";
+import type { CoachIntervalClass, CoachMatchDistributions, CoachShot } from "@/lib/api";
 import { BUDGET_TICK } from "@/lib/timeBudget";
 
 export type TierLabel = "quick" | "typical" | "long";
@@ -56,6 +56,14 @@ export function gapTier(
   if (!b || b.count < MIN_BASELINE_SAMPLES) return null;
   const label: TierLabel = gap <= b.p25 ? "quick" : gap <= b.p75 ? "typical" : "long";
   return { label, color: TIER_COLORS[label] };
+}
+
+/** A shot's tier. A make-up has none: its gap is a repair, not a slow split. */
+export function shotTier(
+  shot: Pick<CoachShot, "split" | "interval_class" | "makeup">,
+  baselines: TierBaselines | null,
+): GapTier | null {
+  return shot.makeup ? null : gapTier(shot.split, shot.interval_class, baselines);
 }
 
 /** Exclusive-method quartiles (matches Python ``statistics.quantiles``,
@@ -117,17 +125,18 @@ export const SPLIT_STAT_SPLIT_MAX = 1.0;
  * intervals count - transitions, movement and reloads are the run's
  * dead time, not its shooting. An unclassified stage falls back to the
  * auto-classifier's split rule: index 0 is the draw, anything above the
- * threshold is not a split (boundary inclusive). An empty return is
+ * threshold is not a split (boundary inclusive). A shot marked a make-up
+ * never counts. An empty return is
  * meaningful - render nothing rather than a zero.
  */
 export function statisticSplits(
-  shots: readonly { split: number; interval_class: CoachIntervalClass | null }[],
+  shots: readonly { split: number; interval_class: CoachIntervalClass | null; makeup?: boolean }[],
 ): number[] {
   if (shots.some((s) => s.interval_class !== null)) {
-    return shots.filter((s) => s.interval_class === "split").map((s) => s.split);
+    return shots.filter((s) => s.interval_class === "split" && !s.makeup).map((s) => s.split);
   }
   return shots
-    .filter((s, i) => i > 0 && s.split <= SPLIT_STAT_SPLIT_MAX)
+    .filter((s, i) => i > 0 && s.split <= SPLIT_STAT_SPLIT_MAX && !s.makeup)
     .map((s) => s.split);
 }
 
@@ -136,6 +145,7 @@ export function statisticSplits(
 export interface TimelineShot {
   time_after_beep: number;
   interval_class: CoachIntervalClass | null;
+  makeup?: boolean;
 }
 
 /**
@@ -146,12 +156,13 @@ export interface TimelineShot {
  */
 export function splitsFromTimeline(
   shots: readonly TimelineShot[],
-): { split: number; interval_class: CoachIntervalClass | null }[] {
+): { split: number; interval_class: CoachIntervalClass | null; makeup: boolean }[] {
   const sorted = [...shots].sort((a, b) => a.time_after_beep - b.time_after_beep);
   return sorted.map((s, i) => ({
     split:
       i === 0 ? s.time_after_beep : s.time_after_beep - sorted[i - 1].time_after_beep,
     interval_class: s.interval_class,
+    makeup: s.makeup ?? false,
   }));
 }
 

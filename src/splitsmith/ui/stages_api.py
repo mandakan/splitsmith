@@ -466,6 +466,7 @@ def _apply_shot_coach_patch(
                 interval_class_source=body.interval_class_source,
                 clear_class=body.clear_class,
                 improvement_flag=body.improvement_flag,
+                makeup=body.makeup,
                 coaching_note=body.coaching_note,
                 clear_note=body.clear_note,
             )

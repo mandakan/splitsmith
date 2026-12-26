@@ -7916,6 +7916,8 @@ export interface components {
             interval_class?: ("first_shot" | "split" | "transition" | "movement" | "reload" | "activation") | null;
             /** Interval Class Source */
             interval_class_source?: ("auto" | "manual") | null;
+            /** Makeup */
+            makeup?: boolean | null;
         };
         /** CommentAuthorListResponse */
         CommentAuthorListResponse: {
@@ -8236,6 +8238,11 @@ export interface components {
         CompareShotPoint: {
             /** Interval Class */
             interval_class: ("first_shot" | "split" | "transition" | "movement" | "reload" | "activation") | null;
+            /**
+             * Makeup
+             * @default false
+             */
+            makeup: boolean;
             /** Shot Number */
             shot_number: number;
             /**

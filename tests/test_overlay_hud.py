@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -46,6 +47,12 @@ def test_tiers_compare_a_split_with_its_own_class_median() -> None:
 def test_a_class_with_fewer_than_three_shots_has_no_tiers() -> None:
     shots = [_shot(1.0, 1.0, "first_shot"), _shot(2.0, 0.7, "transition"), _shot(2.9, 0.9, "transition")]
     assert speed_tiers(shots) == [None, None, None]
+
+
+def test_a_makeup_has_no_tier_and_moves_no_median() -> None:
+    marked = [replace(shot, makeup=index == 3) for index, shot in enumerate(STAGE)]
+    assert speed_tiers(marked) == [None, "normal", "normal", None, "normal", None, "good"]
+    assert speed_tiers([*STAGE[:2], replace(STAGE[2], makeup=True), STAGE[3]])[1] is None
 
 
 def test_an_unclassified_shot_has_no_tier() -> None:

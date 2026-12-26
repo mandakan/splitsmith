@@ -8,6 +8,10 @@ audit JSON. The wire format is a flat extension of each ``shots[i]`` dict:
 - ``interval_class_source``: ``"auto"`` or ``"manual"`` -- absent iff
   ``interval_class`` is absent. ``manual`` survives re-classification.
 - ``improvement_flag``: bool, defaults False.
+- ``makeup``: bool, defaults False. The shot repaired an earlier hit. A mark
+  beside the class, not a class: a make-up can follow a split or a
+  transition, and an older install raises on a class it does not know but
+  keeps a key it does not know.
 - ``coaching_note``: free text, absent when not set.
 
 This module is the single source of truth for those field names and the
@@ -21,6 +25,7 @@ from __future__ import annotations
 
 import math
 import os
+import statistics
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Final, Protocol, TypeVar, get_args
@@ -43,12 +48,14 @@ COACH_INTERVAL_CLASS_SOURCES: Final[tuple[str, ...]] = get_args(IntervalClassSou
 FIELD_INTERVAL_CLASS: Final = "interval_class"
 FIELD_INTERVAL_CLASS_SOURCE: Final = "interval_class_source"
 FIELD_IMPROVEMENT_FLAG: Final = "improvement_flag"
+FIELD_MAKEUP: Final = "makeup"
 FIELD_COACHING_NOTE: Final = "coaching_note"
 
 COACH_FIELDS: Final[tuple[str, ...]] = (
     FIELD_INTERVAL_CLASS,
     FIELD_INTERVAL_CLASS_SOURCE,
     FIELD_IMPROVEMENT_FLAG,
+    FIELD_MAKEUP,
     FIELD_COACHING_NOTE,
 )
 
@@ -85,6 +92,8 @@ def read_coach_fields(shot: dict[str, Any]) -> dict[str, Any]:
     flag = shot.get(FIELD_IMPROVEMENT_FLAG, False)
     if flag:
         out[FIELD_IMPROVEMENT_FLAG] = bool(flag)
+    if shot.get(FIELD_MAKEUP) is True:
+        out[FIELD_MAKEUP] = True
     note = shot.get(FIELD_COACHING_NOTE)
     if isinstance(note, str) and note != "":
         out[FIELD_COACHING_NOTE] = note
@@ -97,6 +106,7 @@ def write_coach_fields(
     interval_class: str | None = None,
     interval_class_source: str | None = None,
     improvement_flag: bool | None = None,
+    makeup: bool | None = None,
     coaching_note: str | None = None,
     clear_class: bool = False,
     clear_note: bool = False,
@@ -106,8 +116,8 @@ def write_coach_fields(
     Each kwarg defaults to ``None`` meaning "leave alone". Use
     ``clear_class=True`` to drop both class fields (e.g. when reverting a
     manual override back to auto-classified). Use ``clear_note=True`` to
-    drop the note explicitly. ``improvement_flag`` is set with a literal
-    bool; pass ``False`` to clear it.
+    drop the note explicitly. ``improvement_flag`` and ``makeup`` are set
+    with a literal bool; pass ``False`` to clear one.
 
     Validates the same invariant as :class:`Shot`: ``interval_class`` and
     ``interval_class_source`` must be set or unset together.
@@ -130,6 +140,12 @@ def write_coach_fields(
             shot[FIELD_IMPROVEMENT_FLAG] = True
         else:
             shot.pop(FIELD_IMPROVEMENT_FLAG, None)
+
+    if makeup is not None:
+        if makeup:
+            shot[FIELD_MAKEUP] = True
+        else:
+            shot.pop(FIELD_MAKEUP, None)
 
     if clear_note:
         shot.pop(FIELD_COACHING_NOTE, None)
@@ -189,6 +205,38 @@ def reload_hinted(gap_s: float | None, config: CoachAutoClassifyConfig) -> bool:
     return gap_s > config.reload_hint_min_s
 
 
+def likely_makeups(
+    times: Sequence[float],
+    *,
+    expected_rounds: int | None,
+    marked: int = 0,
+    config: CoachAutoClassifyConfig,
+) -> set[int]:
+    """Indexes into ``times`` (seconds from the beep, ascending) of the shots
+    that look most like make-ups. A suggestion only: nothing stores it.
+
+    Only a stage shot with more rounds than its minimum has any, and never
+    more than the surplus less those already ``marked``. Paper is shot in
+    pairs, so a shot with no quick gap before or after it stands alone; of
+    those the ones closest to the shot before come first, since a make-up
+    stays on the target. A plate stands alone too, which is why the surplus
+    caps it and the user has the last word.
+    """
+    if not expected_rounds or len(times) < 3:
+        return set()
+    room = len(times) - expected_rounds - marked
+    if room <= 0:
+        return set()
+    gaps = [b - a for a, b in zip(times, times[1:], strict=False)]
+    quick = statistics.quantiles(gaps, n=4)[0] * config.makeup_quick_factor
+    alone = [
+        (gaps[i - 1], i)
+        for i in range(1, len(times))
+        if quick < gaps[i - 1] <= config.split_max_s and (i == len(times) - 1 or gaps[i] > quick)
+    ]
+    return {i for _, i in sorted(alone)[:room]}
+
+
 # ---------------------------------------------------------------------------
 # Split statistics (#772). Best/avg/worst figures describe shooting, not
 # the run's dead time, so only ``"split"``-classed intervals feed them.
@@ -238,6 +286,13 @@ class SplitStatInterval(Protocol):
 _Interval = TypeVar("_Interval", bound=SplitStatInterval)
 
 
+def is_makeup(shot: object) -> bool:
+    """Whether a shot record is marked a make-up. Read off the object rather
+    than required by :class:`SplitStatInterval`, so a record with no such
+    field is simply unmarked."""
+    return getattr(shot, "makeup", False) is True
+
+
 def statistic_splits(
     shots: Sequence[SplitStatInterval],
     *,
@@ -252,6 +307,9 @@ def statistic_splits(
     back to the auto-classifier's split rule (:func:`_classify_gap`):
     index 0 is the draw, anything above ``split_max`` is not a split (the
     boundary itself is inclusive, as in the rule).
+
+    A shot marked a make-up never counts, whatever its class: its gap is the
+    cost of repairing a hit, not a split.
 
     An empty return is meaningful - a stage of transitions and reloads has
     no splits to average, and callers render nothing rather than a zero.
@@ -279,9 +337,9 @@ def statistic_split_shots(
     the selection by something else the shot carries (the stage summary's
     static and moving rows split it by ``TileShot.moving``)."""
     if any(s.interval_class is not None for s in shots):
-        return [s for s in shots if s.interval_class == "split"]
+        return [s for s in shots if s.interval_class == "split" and not is_makeup(s)]
     cutoff = split_max if split_max is not None else split_stat_split_max()
-    return [s for i, s in enumerate(shots) if i > 0 and s.split <= cutoff]
+    return [s for i, s in enumerate(shots) if i > 0 and s.split <= cutoff and not is_makeup(s)]
 
 
 def classify_intervals_in_dicts(

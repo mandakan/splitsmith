@@ -39,6 +39,7 @@ from .coach import (
     COACH_INTERVAL_CLASSES,
     FIELD_INTERVAL_CLASS,
     FIELD_INTERVAL_CLASS_SOURCE,
+    FIELD_MAKEUP,
 )
 from .config import Shot
 
@@ -178,6 +179,7 @@ def audit_shots_to_engine_shots(
                 notes=notes,
                 interval_class=interval_class,
                 interval_class_source=interval_class_source,
+                makeup=raw.get(FIELD_MAKEUP) is True,
             )
         )
     return out

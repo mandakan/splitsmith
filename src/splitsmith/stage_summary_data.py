@@ -61,12 +61,15 @@ class TileShot:
     ``moving`` is true when the shot falls inside a confirmed movement
     region (``events.shot_is_moving`` over ``events.confirmed``); the stage
     summary splits its statistics into static and moving rows by it.
+
+    ``makeup`` is the Coach mark; the split statistics leave such a shot out.
     """
 
     time_from_beep: float
     split: float
     interval_class: IntervalClass | None = None
     moving: bool = False
+    makeup: bool = False
 
 
 @dataclass(frozen=True)
@@ -229,6 +232,7 @@ def load_stage_shots(audit_path: Path, *, breakdown: bool = True) -> tuple[TileS
                 split=split,
                 interval_class=shot.interval_class,
                 moving=shot_is_moving(shot.time_from_beep, regions),
+                makeup=shot.makeup,
             )
         )
     return tuple(shots)

@@ -36,7 +36,7 @@ import type { CoachShot } from "@/lib/api";
 import { ShotTicker } from "@/components/results/ShotTicker";
 import { useDialogFocus } from "@/lib/dialogFocus";
 import { useSpacePlayPause } from "@/lib/keyboard";
-import { TIER_NEUTRAL_COLOR, type TierBaselines, beepElapsed, gapTier } from "@/lib/splits";
+import { TIER_NEUTRAL_COLOR, type TierBaselines, beepElapsed, shotTier } from "@/lib/splits";
 import { cn } from "@/lib/utils";
 
 /** How the player card is currently presented. "native" is the
@@ -642,7 +642,7 @@ export function ResultsPlayer({
             style={{
               left: `${pct(shot.time_absolute)}%`,
               backgroundColor:
-                gapTier(shot.split, shot.interval_class, baselines)?.color ??
+                shotTier(shot, baselines)?.color ??
                 TIER_NEUTRAL_COLOR,
             }}
           />

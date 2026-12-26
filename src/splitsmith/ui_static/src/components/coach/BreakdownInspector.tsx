@@ -29,10 +29,10 @@ import { Label } from "@/components/ui/Label";
 import type { CoachShot, StageEvent } from "@/lib/api";
 import { useInspectorFolded, useShotsFolded } from "@/lib/breakdownPrefs";
 import { keepAllEvents } from "@/lib/events";
-import { gapTier } from "@/lib/splits";
+import { shotTier } from "@/lib/splits";
 import { LANE_TICK } from "@/components/coach/laneDrag";
 import { CHIP_TICK_BG } from "@/components/ui/chipTicks";
-import { BUDGET_LABEL, BUDGET_TICK } from "@/lib/timeBudget";
+import { budgetClass, BUDGET_LABEL, BUDGET_TICK } from "@/lib/timeBudget";
 import type { StageView, StageWorkspace } from "@/lib/useStageWorkspace";
 import { cn } from "@/lib/utils";
 
@@ -130,7 +130,8 @@ export function BreakdownInspector({ ws, view, compact, scrollRef }: BreakdownIn
         ) : activeShot ? (
           <ShotIntervalCard
             shot={activeShot}
-            tier={gapTier(activeShot.split, activeShot.interval_class, baselines)}
+            tier={shotTier(activeShot, baselines)}
+            onMakeup={(makeup) => void ws.patchShot(activeShot, { makeup })}
             onClassify={(cls) => void ws.patchShot(activeShot, { interval_class: cls, interval_class_source: "manual" })}
           />
         ) : null}
@@ -196,7 +197,7 @@ export function BreakdownInspector({ ws, view, compact, scrollRef }: BreakdownIn
 /** The active shot folded to one line while a region is selected; a click
  *  opens it (drops the region, as picking a shot does). */
 function ShotSummary({ shot, onOpen }: { shot: CoachShot; onOpen: () => void }) {
-  const cls = shot.interval_class;
+  const cls = budgetClass(shot);
   return (
     <button
       type="button"
@@ -208,7 +209,7 @@ function ShotSummary({ shot, onOpen }: { shot: CoachShot; onOpen: () => void }) 
       <span className="numeral text-sm text-ink-2">
         {pad2(shot.shot_number)} &middot; {shot.split.toFixed(2)}
       </span>
-      {cls ? <Chip tick={BUDGET_TICK[cls]}>{BUDGET_LABEL[cls]}</Chip> : null}
+      {cls !== "unclassified" ? <Chip tick={BUDGET_TICK[cls]}>{BUDGET_LABEL[cls]}</Chip> : null}
       <span className="ml-auto text-sm text-muted">Open</span>
     </button>
   );
