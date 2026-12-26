@@ -322,11 +322,10 @@ function SearchStep({
       {offline && (
         <div className="mt-4 rounded-lg border border-live/40 bg-live/10 px-4 py-3 text-sm text-ink-2">
           <div className="mb-1 font-display text-xs font-bold uppercase tracking-[0.1em] text-live">
-            Scoreboard unavailable
+            Scoreboard is not answering
           </div>
           <p className="text-[0.8125rem] text-muted">
-            The scoreboard isn't reachable right now: check your network,
-            or your SPLITSMITH_SSI_TOKEN if you set one, then try again.
+            Try again later.
           </p>
         </div>
       )}

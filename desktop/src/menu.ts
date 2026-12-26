@@ -35,7 +35,7 @@ function showAbout(): void {
       type: "info",
       title: "About Splitsmith",
       message: "Splitsmith",
-      detail: `App ${app.getVersion()}\nEngine ${sidecarState.engineVersion || "not started"}`,
+      detail: `App ${app.getVersion()}\nEngine ${sidecarState.engineVersion || "not started"}\n\nSplitsmith is not affiliated with Shoot'n Score It.`,
       buttons: ["Third-party notices", "OK"],
       defaultId: 1,
       cancelId: 1,

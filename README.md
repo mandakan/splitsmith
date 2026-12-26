@@ -11,7 +11,7 @@ Your camera already heard every shot. Splitsmith finds the beep and each shot in
 
 Built to do two things from a single stage video: get per-shot splits for analysis and coaching, and prepare frame-marked clips for match-footage review. Your head-mounted cam (Insta360 Go 3S in this case) already captures audio of every shot; the RO's timer only records your total stage time, so the splits live in the video and nowhere else. Splitsmith extracts them and turns them into a CSV plus an FCPXML timeline with per-shot markers you can step through in Final Cut Pro.
 
-**Inputs:** raw MP4s from a head-mounted cam, stage time data from SSI Scoreboard.
+**Inputs:** raw MP4s from a head-mounted cam, stage time data from SSI Scoreboard, or the results PDF from Shoot'n Score It. Splitsmith is not affiliated with Shoot'n Score It.
 **Outputs (per stage):** lossless trim around the start beep, splits CSV, FCPXML with frame-aligned markers, anomaly report.
 
 ## What it looks like

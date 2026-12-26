@@ -22,6 +22,7 @@ import type {
   LookInfo,
   OwnFontInfo,
   ScoreboardMatchData,
+  ScoreboardMatchRef,
   ServerHealth,
   StoredLook,
   StoredLookBody,
@@ -46,6 +47,10 @@ export const miscApi = {
     const qs = path ? `?path=${encodeURIComponent(path)}` : "";
     return request<FsListing>(`/api/fs/list-dirs${qs}`);
   },
+
+  /** Search Scoreboard before a project exists. */
+  searchScoreboard: (query: string) =>
+    request<ScoreboardMatchRef[]>(`/api/scoreboard/search?q=${encodeURIComponent(query)}`),
 
   /** Fetch full match data (incl. competitor list) without a bound
    *  shooter (#322). Used by the create-from-scoreboard flow to populate

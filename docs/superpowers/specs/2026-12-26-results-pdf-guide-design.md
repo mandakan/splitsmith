@@ -111,7 +111,8 @@ the case; the steps never change.
 ## Elsewhere
 
 - **Manual setup:** the import row gets "Where do I find it?", which opens the
-  same three steps with the link field.
+  same three steps with the link field. Step 3 points at the import button
+  that is already there.
 - **Connect to scoreboard dialog:** the notice becomes "Scoreboard is not
   answering. Try again later." The token variable goes from both places.
 - **No affiliation:** "Splitsmith is not affiliated with Shoot'n Score It." in
@@ -119,7 +120,9 @@ the case; the steps never change.
 
 ## Accessibility
 
-- When the panel appears, focus moves to its heading and it is announced.
+- After picking a match, focus moves to the panel's heading. After a search
+  the panel is announced and focus stays in the search field, so a misspelled
+  name can be typed again.
 - Every step works by keyboard; the drop area is reachable as a button.
 - The numbered steps are an ordered list. Link text says where it leads.
 
@@ -130,7 +133,8 @@ the case; the steps never change.
 - Page tests: each case shows its panel and no raw error, a good PDF lands on
   the filled Manual tab, a wrong PDF keeps the panel, another match asks.
 - A test that no server code requests shootnscoreit.com.
-- The page is looked at in Chromium and WebKit, wide and at phone width.
+- The page is looked at in Chromium and WebKit, wide and at 800 px. Phones
+  get the desktop-only notice on this page, as before.
 
 ## My calls
 

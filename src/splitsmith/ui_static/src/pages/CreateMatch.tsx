@@ -7,10 +7,9 @@
  *
  *   A. From scoreboard -- search scoreboard.urdr.dev, pick the match,
  *      pick the primary competitor, set the project folder, fetch.
- *      Degrades gracefully when offline (the search endpoint already
- *      returns a structured error; we surface it inline). Per the
- *      "scoreboard is convenience, not foundation" rule we let the user
- *      fall back to manual without leaving the page.
+ *      When Scoreboard cannot read the match or does not answer, the
+ *      results PDF guide takes its place (ResultsPdfGuide), so there is
+ *      always a way on without leaving the page.
  *
  *   B. Manual -- a stage editor + primary-shooter section. The scaffold
  *      is created via POST /api/match/create-manual and the SPA is
@@ -19,7 +18,7 @@
  *
  * Both variants share the page chrome and the segmented [Scoreboard | Manual]
  * toggle, mirroring the polished reference. The page opens on A; B is
- * the fallback the offline notice offers, and a tab for the rest.
+ * where a results PDF lands, and a tab for the rest.
  */
 
 import {
@@ -37,13 +36,13 @@ import { useNavigate } from "react-router-dom";
 
 import { ImportedShooterList } from "@/components/match/ImportedShooterList";
 import { ProjectFolderField, type ProjectFolderValue } from "@/components/match/ProjectFolderField";
+import { ResultsPdfGuide } from "@/components/match/ResultsPdfGuide";
 import { useConfirm } from "@/components/useConfirm";
 import { CompetitorRow } from "@/components/scoreboard/CompetitorRow";
 import { ResultRow } from "@/components/scoreboard/ResultRow";
 import { Brand, Kicker } from "@/components/ui";
 import { Button } from "@/components/ui/button";
 import {
-  ApiError,
   apiErrorText,
   api,
   type CreateMatchCompetitorPick,
@@ -54,6 +53,13 @@ import {
   type ScoreboardMatchRef,
 } from "@/lib/api";
 import { orderCompetitors, ownNumbers, stagesFromReport, toShooters } from "@/lib/resultsImport";
+import {
+  pdfErrorText,
+  problemFromError,
+  problemFromMatch,
+  sameMatchName,
+  type GuideProblem,
+} from "@/lib/resultsGuide";
 import { createBlocker } from "@/lib/createBlocker";
 import { useDeploymentMode } from "@/lib/features";
 import { cn } from "@/lib/utils";
@@ -82,6 +88,8 @@ export function CreateMatch() {
   // the user to, and the tab for matches that were never scored there.
   const [variant, setVariant] = useState<Variant>("scoreboard");
   const [error, setError] = useState<string | null>(null);
+  // A results PDF taken on the scoreboard tab: Manual setup opens filled in.
+  const [imported, setImported] = useState<ResultsReport | null>(null);
 
   return (
     <div
@@ -169,10 +177,17 @@ export function CreateMatch() {
         {variant === "scoreboard" ? (
           <ScoreboardVariant
             onError={setError}
-            onSwitchToManual={() => setVariant("manual")}
+            onSwitchToManual={() => {
+              setImported(null);
+              setVariant("manual");
+            }}
+            onImported={(report) => {
+              setImported(report);
+              setVariant("manual");
+            }}
           />
         ) : (
-          <ManualVariant onError={setError} />
+          <ManualVariant onError={setError} imported={imported} />
         )}
       </main>
     </div>
@@ -217,15 +232,22 @@ function SourceTab({
 function ScoreboardVariant({
   onError,
   onSwitchToManual,
+  onImported,
 }: {
   onError: (e: string | null) => void;
   onSwitchToManual: () => void;
+  onImported: (report: ResultsReport) => void;
 }) {
   const navigate = useNavigate();
+  const confirm = useConfirm();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ScoreboardSearchResult[] | null>(null);
   const [searching, setSearching] = useState(false);
-  const [offline, setOffline] = useState(false);
+  // Why the search, or the picked match, gave nothing to work with.
+  const [searchProblem, setSearchProblem] = useState<GuideProblem | null>(null);
+  const [pickProblem, setPickProblem] = useState<GuideProblem | null>(null);
+  // Bumped by Try again on a picked match.
+  const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<ScoreboardSearchResult | null>(null);
   const [matchData, setMatchData] = useState<ScoreboardMatchData | null>(null);
   const [loadingRoster, setLoadingRoster] = useState(false);
@@ -266,6 +288,7 @@ function ScoreboardVariant({
   // step-2 state so re-picking a different match doesn't carry stale
   // selections.
   useEffect(() => {
+    setPickProblem(null);
     if (!selected) {
       setMatchData(null);
       setChecked(new Set());
@@ -283,9 +306,12 @@ function ScoreboardVariant({
         );
         if (cancelled) return;
         setMatchData(data);
+        setPickProblem(problemFromMatch(data));
       } catch (e) {
         if (!cancelled) {
-          onError(e instanceof ApiError ? e.detail : String(e));
+          const problem = problemFromError(e);
+          if (problem) setPickProblem(problem);
+          else onError(apiErrorText(e, "Could not open that match."));
         }
       } finally {
         if (!cancelled) setLoadingRoster(false);
@@ -294,7 +320,7 @@ function ScoreboardVariant({
     return () => {
       cancelled = true;
     };
-  }, [selected?.id, selected?.content_type, onError]);
+  }, [selected?.id, selected?.content_type, attempt, onError]);
 
   // Re-default accordion open state when a new roster arrives. Auto-
   // collapse for rosters > 40 so the operator scans group headers first;
@@ -313,39 +339,53 @@ function ScoreboardVariant({
   }, [matchData]);
 
   // ENTER triggers a search against the unbound /api/scoreboard/search
-  // endpoint. Any backend failure (no SSI token, scoreboard down, rate
-  // limited) routes through the same fallback CTA so the user can pivot
-  // to manual setup without leaving the page.
+  // endpoint. No answer and no hits both show the results PDF guide, so the
+  // user has a way on without leaving the page.
   async function runSearch() {
     if (!query.trim()) {
-      setResults([]);
+      setResults(null);
+      setSearchProblem(null);
       return;
     }
     setSearching(true);
-    setOffline(false);
+    setSearchProblem(null);
+    setSelected(null);
     onError(null);
     try {
-      const resp = await fetch(
-        `/api/scoreboard/search?q=${encodeURIComponent(query)}`,
-        { headers: { Accept: "application/json" } },
-      );
-      if (resp.status === 401 || resp.status === 429 || resp.status === 502) {
-        setOffline(true);
-        setResults([]);
-        return;
-      }
-      if (!resp.ok) {
-        onError(`Search failed: ${resp.status}`);
-        setResults([]);
-        return;
-      }
-      const body = (await resp.json()) as ScoreboardSearchResult[];
-      setResults(body);
+      const found = await api.searchScoreboard(query.trim());
+      setResults(found);
+      if (found.length === 0) setSearchProblem({ kind: "no_hits", retryAfter: null });
     } catch (e) {
-      onError(e instanceof Error ? e.message : String(e));
+      setResults(null);
+      // Search has no match to be refused: a 404 here is Scoreboard failing.
+      const problem = problemFromError(e);
+      if (problem) setSearchProblem({ ...problem, kind: "down" });
+      else onError(apiErrorText(e, "Could not search."));
     } finally {
       setSearching(false);
     }
+  }
+
+  /** Read a results PDF; resolves to why it was refused, or null. */
+  async function takePdf(file: File): Promise<string | null> {
+    let report: ResultsReport;
+    try {
+      report = await api.importResultsPdf(file);
+    } catch (e) {
+      return pdfErrorText(e);
+    }
+    if (selected && !sameMatchName(selected.name, report.match_name)) {
+      const answer = await confirm({
+        title: "Use this PDF?",
+        body: `You picked ${selected.name}. The PDF is from ${report.match_name}.`,
+        confirmLabel: "Use it",
+        cancelLabel: "Choose another file",
+        destructive: false,
+      });
+      if (!answer.confirmed) return null;
+    }
+    onImported(report);
+    return null;
   }
 
   function toggleChecked(id: number) {
@@ -482,23 +522,21 @@ function ScoreboardVariant({
           />
         </label>
 
-        {offline && (
-          <div className="mt-4 rounded-lg border border-live/40 bg-live/10 px-4 py-3 text-sm text-ink-2">
-            <div className="mb-1 font-display text-xs font-bold uppercase tracking-[0.1em] text-live">
-              Scoreboard unavailable
-            </div>
-            <p className="text-[0.8125rem] text-muted">
-              Check your network, or SPLITSMITH_SSI_TOKEN if you set one.
-              Or use{" "}
-              <button
-                type="button"
-                onClick={onSwitchToManual}
-                className="font-mono text-led hover:text-led-soft"
-              >
-                manual setup
-              </button>
-              .
-            </p>
+        {searching && (
+          <p role="status" className="mt-4 text-md text-muted">
+            Searching...
+          </p>
+        )}
+
+        {searchProblem && (
+          <div className="mt-5">
+            <ResultsPdfGuide
+              problem={searchProblem}
+              match={null}
+              onRetry={() => void runSearch()}
+              onFile={takePdf}
+              onManual={onSwitchToManual}
+            />
           </div>
         )}
 
@@ -533,15 +571,24 @@ function ScoreboardVariant({
           </div>
         )}
 
-        {results !== null && results.length === 0 && !offline && (
-          <div className="mt-4 rounded-md border border-dashed border-rule px-4 py-6 text-center text-sm text-muted">
-            {searching ? "Searching..." : "No matches for that search."}
-          </div>
-        )}
-
       </Section>
 
-      {selected && (
+      {selected && pickProblem && (
+        <div ref={step2Ref}>
+          <Section eyebrow={`02 ${selected.name}`}>
+            <ResultsPdfGuide
+              problem={pickProblem}
+              match={{ contentType: selected.content_type, id: selected.id }}
+              takeFocus
+              onRetry={() => setAttempt((n) => n + 1)}
+              onFile={takePdf}
+              onManual={onSwitchToManual}
+            />
+          </Section>
+        </div>
+      )}
+
+      {selected && !pickProblem && (
         <div ref={step2Ref}>
           <Section
             eyebrow="02 Pick shooters"
@@ -866,22 +913,29 @@ const FIRST_STAGE: CreateMatchStageDraft = { stage_number: 1, stage_name: "Stage
 
 function ManualVariant({
   onError,
+  imported,
 }: {
   onError: (e: string | null) => void;
+  /** A report already read on the scoreboard tab. */
+  imported: ResultsReport | null;
 }) {
   const navigate = useNavigate();
   const confirm = useConfirm();
   const { mode: deploymentMode } = useDeploymentMode();
   const hostedMode = deploymentMode === "hosted";
   const today = new Date().toISOString().slice(0, 10);
-  const [name, setName] = useState("");
-  const [matchDate, setMatchDate] = useState(today);
+  const [name, setName] = useState(imported?.match_name ?? "");
+  const [matchDate, setMatchDate] = useState(imported?.match_date ?? today);
   const [folder, setFolder] = useState<ProjectFolderValue>({ projectFolder: null, valid: hostedMode, problem: null });
-  const [stages, setStages] = useState<CreateMatchStageDraft[]>([FIRST_STAGE]);
+  const [stages, setStages] = useState<CreateMatchStageDraft[]>(() =>
+    imported ? stagesFromReport(imported) : [FIRST_STAGE],
+  );
   // An imported results report: its competitors are picked by number.
-  const [report, setReport] = useState<ResultsReport | null>(null);
+  const [report, setReport] = useState<ResultsReport | null>(imported);
   const [picked, setPicked] = useState<Set<number>>(new Set());
-  const [typed, setTyped] = useState<TypedShooter[]>([{ name: "", division: DIVISIONS[0] }]);
+  const [typed, setTyped] = useState<TypedShooter[]>(imported ? [] : [{ name: "", division: DIVISIONS[0] }]);
+  const [showGuide, setShowGuide] = useState(false);
+  const shootersRef = useRef<HTMLDivElement | null>(null);
   const [ownName, setOwnName] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -905,6 +959,13 @@ function ManualVariant({
       cancelled = true;
     };
   }, []);
+
+  // Coming from the scoreboard tab with a PDF, what is left is who was filmed.
+  useEffect(() => {
+    if (!imported) return;
+    shootersRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    shootersRef.current?.focus({ preventScroll: true });
+  }, [imported]);
 
   const totalExpected = useMemo(
     () => stages.reduce((sum, s) => sum + (Number(s.expected_rounds) || 0), 0),
@@ -962,7 +1023,7 @@ function ManualVariant({
       pickedByHand.current = false;
       setTyped((prev) => prev.filter((t) => t.name.trim()));
     } catch (e) {
-      onError(apiErrorText(e, "Could not read that file."));
+      onError(pdfErrorText(e));
     } finally {
       setImporting(false);
     }
@@ -1031,8 +1092,11 @@ function ManualVariant({
           <p className="min-w-0 flex-1 text-[0.8125rem] text-muted">
             {report
               ? `Read ${report.stages.length} stages and ${report.competitors.length} shooters. Check them below.`
-              : "The Results per stage and division PDF from Shoot'n Score It fills in everything below."}
+              : "The results PDF from Shoot'n Score It fills in everything below."}
           </p>
+          <Button type="button" variant="ghost" aria-expanded={showGuide} onClick={() => setShowGuide((v) => !v)}>
+            Where do I find it?
+          </Button>
           <input
             ref={fileRef}
             type="file"
@@ -1047,6 +1111,11 @@ function ManualVariant({
             }}
           />
         </div>
+        {showGuide && (
+          <div className="mb-5">
+            <ResultsPdfGuide problem={null} match={null} />
+          </div>
+        )}
         <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
           <FormField label="Match name" required>
             <TextInput value={name} onChange={setName} placeholder="Bromma club night, draw drills" />
@@ -1129,6 +1198,7 @@ function ManualVariant({
         </div>
       </Section>
 
+      <div ref={shootersRef} tabIndex={-1} role="group" aria-label="Shooters" className="outline-none">
       <Section eyebrow="03 Shooters" title={report ? "Pick the shooters" : "Add a shooter"}>
         <p className="-mt-1 mb-4 text-[0.8125rem] text-muted">
           {report
@@ -1176,6 +1246,7 @@ function ManualVariant({
           {report ? "Add a shooter by hand" : "Add shooter"}
         </Button>
       </Section>
+      </div>
 
       {!hostedMode && (
         <Section eyebrow="04 Project folder" title="Where to save this match">
