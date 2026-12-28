@@ -57,6 +57,13 @@ def test_a_song_is_added_listed_played_and_deleted(client) -> None:
     url = f"/api/music/{track['id']}/audio"
     played = client.get(url, headers={"Range": "bytes=0-3"})
     assert played.status_code == 206 and played.content == b"fLaC"
+    part = f"/api/music/{track['id']}/part"
+    with wave.open(io.BytesIO(client.get(part, params={"start": 0.5, "seconds": 1}).content)) as heard:
+        assert (heard.getframerate(), heard.getnframes()) == (48000, 48000)
+    whole = client.get(part, params={"start": 0, "seconds": 60}).content
+    # Two parts join where they are cut: 0.5 s in is the same samples.
+    assert client.get(part, params={"start": 0.5, "seconds": 60}).content[44:] == whole[44 + 24000 * 4 :]
+    assert client.get(part, params={"start": 9, "seconds": 1}).status_code == 416
     peaks = client.get(f"/api/music/{track['id']}/peaks", params={"bins": 64})
     assert peaks.status_code == 200, peaks.text
     assert len(peaks.json()["peaks"]) == 64 and peaks.json()["duration"] == pytest.approx(2, abs=0.05)

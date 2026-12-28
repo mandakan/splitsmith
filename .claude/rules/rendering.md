@@ -125,7 +125,10 @@ argv test proves nothing about pixels.
   (`audio_dress`), placed by the timeline that was written, never in a
   segment: a new song re-encodes no video.
 - **The music's level follows the beep and last shot
-  (`music.envelope`), never a compressor**, and nothing else computes it.
+  (`music.envelope`), never a compressor**, and nothing else computes it:
+  the page draws and plays `music.levels` from the export plan.
+- The page plays decoded buffers on one clock, never media elements: WebKit
+  reports an element's time up to half a second off what it plays.
 - Only an export with music is levelled, with one measured gain and a
   limiter at 192 kHz. Never `loudnorm`: shots leave it no headroom and it
   pumps. The user's volume stays out of the measuring.

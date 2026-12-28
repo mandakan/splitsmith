@@ -3487,6 +3487,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/music/{track_id}/part": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Music Part
+         * @description A stretch of the track as a WAV. The page plays the song against the
+         *     stages from decoded audio, and a whole song decoded is 100 MB.
+         */
+        get: operations["music_part_api_music__track_id__part_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/music/{track_id}/peaks": {
         parameters: {
             query?: never;
@@ -18202,6 +18223,38 @@ export interface operations {
     music_audio_api_music__track_id__audio_get: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    music_part_api_music__track_id__part_get: {
+        parameters: {
+            query: {
+                start: number;
+                seconds: number;
+            };
             header?: never;
             path: {
                 track_id: string;

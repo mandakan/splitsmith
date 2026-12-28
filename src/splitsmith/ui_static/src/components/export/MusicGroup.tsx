@@ -1,17 +1,19 @@
 /**
- * Music -- your own song under a single shooter's rendered match video
- * (spec 2026-12-28, A5). The song is a file on this computer, so the group
- * is the desktop's; ``lib/useMusic`` holds the tracks and the match's choice.
- * Listen plays the song from its start point, not the mix.
+ * Music -- your own song under a rendered match video (spec 2026-12-28).
+ * The song is a file on this computer, so the group is the desktop's;
+ * ``lib/useMusic`` holds the tracks and the match's choice. One shooter's
+ * video lines it up on ``MusicStrip``; the grid has a start point, and
+ * Listen there plays the song from it, not the mix.
  */
 import { useEffect, useRef, useState } from "react";
 
 import { useConfirm } from "@/components/useConfirm";
+import { MusicStrip } from "@/components/export/MusicStrip";
 import { SelectField } from "@/components/export/SelectField";
 import { Button } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/ui/Field";
 import { Segmented } from "@/components/ui/Segmented";
-import { ApiError, scopeRequestPath, type MusicTrack } from "@/lib/api";
+import { ApiError, scopeRequestPath, type MatchExportRequestPayload, type MusicTrack } from "@/lib/api";
 import { formatDuration } from "@/lib/exportPlan";
 import type { ExportSettings } from "@/lib/exportPresets";
 import {
@@ -19,6 +21,7 @@ import {
   VOLUME_MIN_DB,
   chosenTrack,
   parseSongTime,
+  songTime,
   trackOption,
   volumeLabel,
 } from "@/lib/music";
@@ -31,10 +34,13 @@ export interface MusicGroupProps {
   settings: ExportSettings;
   patch: (p: Partial<ExportSettings>) => void;
   music: MusicState;
+  /** What to line the song up with: one shooter's video, by the body its
+   *  export would send (null with no stage chosen). Absent for the grid. */
+  strip?: { slug: string; body: MatchExportRequestPayload | null };
   busy: boolean;
 }
 
-export function MusicGroup({ settings, patch, music, busy }: MusicGroupProps) {
+export function MusicGroup({ settings, patch, music, strip, busy }: MusicGroupProps) {
   const confirm = useConfirm();
   const input = useRef<HTMLInputElement>(null);
   const [adding, setAdding] = useState(false);
@@ -115,13 +121,25 @@ export function MusicGroup({ settings, patch, music, busy }: MusicGroupProps) {
       </Field>
       {track ? (
         <>
-          <StartField
-            key={track.id}
-            track={track}
-            startAt={music.choice.startAt}
-            onChange={(startAt) => music.choose({ track: track.id, startAt })}
-            busy={busy}
-          />
+          {strip ? (
+            <MusicStrip
+              key={track.id}
+              slug={strip.slug}
+              body={strip.body}
+              track={track}
+              choice={music.choice}
+              onChoose={music.choose}
+              busy={busy}
+            />
+          ) : (
+            <StartField
+              key={track.id}
+              track={track}
+              startAt={music.choice.startAt}
+              onChange={(startAt) => music.choose({ track: track.id, startAt })}
+              busy={busy}
+            />
+          )}
           <Field label="Volume">
             <div className="flex items-center gap-3 sm:pt-1.5">
               <input
@@ -168,7 +186,7 @@ function StartField({
   onChange: (seconds: number) => void;
   busy: boolean;
 }) {
-  const [text, setText] = useState(() => formatDuration(startAt));
+  const [text, setText] = useState(() => songTime(startAt));
   const [playing, setPlaying] = useState(false);
   const [unplayable, setUnplayable] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
@@ -221,7 +239,7 @@ function StartField({
             if (next !== null && next < track.seconds) onChange(next);
           }}
           // What the export uses is what the field says.
-          onBlur={() => setText(formatDuration(startAt))}
+          onBlur={() => setText(songTime(startAt))}
           className={cn(inputClass, "w-20 font-mono text-sm")}
         />
         <Button size="sm" onClick={listen}>

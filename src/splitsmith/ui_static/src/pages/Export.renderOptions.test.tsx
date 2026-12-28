@@ -29,6 +29,15 @@ vi.mock("@/lib/api", async (importOriginal) => {
       pollJob: vi.fn(),
       revealFile: vi.fn(),
       listMusic: vi.fn().mockResolvedValue({ tracks: [] }),
+      musicPeaks: vi.fn().mockResolvedValue({ duration: 192, peaks: [1] }),
+      getStagePeaks: vi.fn().mockRejectedValue(new Error("none")),
+      planExport: vi.fn().mockResolvedValue({
+        seconds: 30,
+        items: [
+          { kind: "stage", label: "", stage_number: 2, start: 0, end: 30, beep: 5, action_end: 25, estimated: false },
+        ],
+        music: { start: 0, end: 30, song_start: 12, note: null, levels: [[0, 0], [1, 1], [30, 0]] },
+      }),
     },
   };
 });
@@ -420,11 +429,18 @@ describe("Export music", () => {
     expect(screen.queryByRole("button", { name: "Music" })).toBeNull();
     await user.selectOptions(screen.getByLabelText("Timeline format"), "mp4");
     await openGroups(user);
-    expect(screen.getByLabelText("Start in song")).toHaveValue("0:12");
+    // Lined up on the plan of the very body the export sends.
+    expect(await screen.findByLabelText("Line up")).toHaveValue("0:12");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Line up with" }), "Stage 2, the beep");
     await user.click(choice("During stages", "Silent"));
-    expect((await exportOnce(user)).music).toEqual({
+    await waitFor(() => expect(vi.mocked(api.planExport).mock.lastCall?.[1].music?.during_stages).toBe("silent"));
+    const sent = await exportOnce(user);
+    expect(vi.mocked(api.planExport).mock.lastCall?.[1].stage_numbers).toEqual(sent.stage_numbers);
+    expect(vi.mocked(api.planExport).mock.lastCall?.[1].music).toEqual(sent.music);
+    expect(sent.music).toEqual({
       track: SONG.id,
-      start_at: 12,
+      start_at: 0,
+      anchor: { song_at: 12, to: "beep", stage_number: 2 },
       volume_db: 0,
       during_stages: "silent",
     });

@@ -19752,6 +19752,60 @@
     "summary": "Music Audio"
    }
   },
+  "/api/music/{track_id}/part": {
+   "get": {
+    "description": "A stretch of the track as a WAV. The page plays the song against the\nstages from decoded audio, and a whole song decoded is 100 MB.",
+    "operationId": "music_part_api_music__track_id__part_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "track_id",
+      "required": true,
+      "schema": {
+       "title": "Track Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "start",
+      "required": true,
+      "schema": {
+       "minimum": 0,
+       "title": "Start",
+       "type": "number"
+      }
+     },
+     {
+      "in": "query",
+      "name": "seconds",
+      "required": true,
+      "schema": {
+       "exclusiveMinimum": 0,
+       "maximum": 60,
+       "title": "Seconds",
+       "type": "number"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Music Part"
+   }
+  },
   "/api/music/{track_id}/peaks": {
    "get": {
     "description": "The song's waveform, for lining it up with the video.",

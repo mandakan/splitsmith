@@ -3,13 +3,15 @@ every route is desktop only (``route_scope.LOCAL_ONLY_ROUTES``)."""
 
 from __future__ import annotations
 
+import io
 import shutil
 import tempfile
 from pathlib import Path
 from typing import Annotated
 
+import soundfile as sf
 from fastapi import APIRouter, File, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
 from .. import music
@@ -55,6 +57,33 @@ def music_audio(track_id: str) -> FileResponse:
         return FileResponse(music.track_path(track_id), media_type="audio/flac")
     except music.MusicError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from None
+
+
+@router.get("/api/music/{track_id}/part", response_class=Response)
+def music_part(
+    track_id: str,
+    start: Annotated[float, Query(ge=0)],
+    seconds: Annotated[float, Query(gt=0, le=60)],
+) -> Response:
+    """A stretch of the track as a WAV. The page plays the song against the
+    stages from decoded audio, and a whole song decoded is 100 MB."""
+    try:
+        with sf.SoundFile(music.track_path(track_id)) as song:
+            song.seek(min(round(start * song.samplerate), song.frames))
+            data = song.read(round(seconds * song.samplerate), dtype="int16", always_2d=True)
+            rate = song.samplerate
+    except music.MusicError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+    if not len(data):
+        raise HTTPException(status_code=416, detail="The track is shorter than that.")
+    out = io.BytesIO()
+    sf.write(out, data, rate, format="WAV", subtype="PCM_16")
+    # The id is the file's own digest: what it names never changes.
+    return Response(
+        out.getvalue(),
+        media_type="audio/wav",
+        headers={"Cache-Control": "private, max-age=86400, immutable"},
+    )
 
 
 @router.get("/api/music/{track_id}/peaks")

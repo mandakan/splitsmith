@@ -727,40 +727,50 @@ function ExportInner({ slug }: { slug: string }) {
     );
   }
 
+  /** What this page's export of one shooter sends, for the export itself and
+   *  for the plan the music is lined up on. */
+  function bundlePayload(name: string) {
+    // The cam rows render only with a synced secondary on the selection;
+    // without one the server's own default (cams on) changes nothing, so the
+    // chosen value travels either way.
+    return buildMatchExportPayload({
+      stageNumbers: orderedSelection,
+      headPad,
+      tailPad,
+      camOptions,
+      outputFormat,
+      transitionKind,
+      transitionSeconds,
+      renderOptions,
+      youtube,
+      descriptionLead,
+      uploadOptions,
+      includeOverlay,
+      overlayCodec,
+      overlayStyle,
+      projectName: projectName || name,
+      uploadTarget: "desk",
+      music: musicBed(track, music.choice, view),
+      look: lookRequest.choice,
+      kinds: lookRequest.kinds,
+      youtubeConnected: !!youtubeSettings?.connected,
+      useBreakdown: sentBreakdown,
+      grade: { choice: settings.grade, strength: settings.gradeStrength },
+      gradeTiles: shownGradeTiles,
+    });
+  }
+
+  /** The same without its YouTube text, which takes no time in the video and
+   *  would ask for a new plan at every key. */
+  function planBody() {
+    if (!project || orderedSelection.length === 0) return null;
+    return { ...bundlePayload(project.name), description_lead: undefined, youtube_upload: false };
+  }
+
   async function submitBundle() {
     if (!project) return;
     try {
-      // The cam rows render only with a synced secondary on the selection;
-      // without one the server's own default (cams on) changes nothing,
-      // so the chosen value travels either way.
-      const submitted = await api.exportMatch(
-        slug,
-        buildMatchExportPayload({
-          stageNumbers: orderedSelection,
-          headPad,
-          tailPad,
-          camOptions,
-          outputFormat,
-          transitionKind,
-          transitionSeconds,
-          renderOptions,
-          youtube,
-          descriptionLead,
-          uploadOptions,
-          includeOverlay,
-          overlayCodec,
-          overlayStyle,
-          projectName: projectName || project.name,
-          uploadTarget: "desk",
-          music: musicBed(track, music.choice, view),
-          look: lookRequest.choice,
-          kinds: lookRequest.kinds,
-          youtubeConnected: !!youtubeSettings?.connected,
-          useBreakdown: sentBreakdown,
-          grade: { choice: settings.grade, strength: settings.gradeStrength },
-          gradeTiles: shownGradeTiles,
-        }),
-      );
+      const submitted = await api.exportMatch(slug, bundlePayload(project.name));
       setJob(submitted);
       void exportsState.refresh();
       const final = await api.pollJob(submitted.id, setJob);
@@ -1099,7 +1109,13 @@ function ExportInner({ slug }: { slug: string }) {
               open={openGroups.music}
               onToggle={() => toggleGroup("music")}
             >
-              <MusicGroup settings={view} patch={patch} music={music} busy={busy} />
+              <MusicGroup
+                settings={view}
+                patch={patch}
+                music={music}
+                strip={compare ? undefined : { slug, body: planBody() }}
+                busy={busy}
+              />
             </Section>
           ) : null}
 

@@ -66,6 +66,8 @@ export interface TimelineProps {
   /** Ruler zero (the beep) in the same time; default 0. */
   origin?: number;
   fps?: number;
+  /** The ruler's label for a time; default seconds from ``origin``. */
+  tickLabel?: (t: number) => string;
   currentTime: number;
   /** Whether the page's video is playing; changes the follow rule (see the follow effect below). */
   playing?: boolean;
@@ -136,6 +138,7 @@ export function Timeline(props: TimelineProps) {
     duration,
     origin = 0,
     fps = 30,
+    tickLabel,
     currentTime,
     playing = false,
     onSeek,
@@ -583,7 +586,9 @@ export function Timeline(props: TimelineProps) {
                 <span key={tick.t} className="absolute bottom-0" style={{ left: x(tick.t) }}>
                   <span className={tick.label !== undefined ? "block h-2 w-px bg-rule-strong" : "block h-1 w-px bg-rule"} />
                   {tick.label !== undefined ? (
-                    <span className="numeral absolute bottom-2 left-1 whitespace-nowrap text-xs text-muted">{tick.label}</span>
+                    <span className="numeral absolute bottom-2 left-1 whitespace-nowrap text-xs text-muted">
+                      {tickLabel ? tickLabel(tick.t) : tick.label}
+                    </span>
                   ) : null}
                 </span>
               ))}

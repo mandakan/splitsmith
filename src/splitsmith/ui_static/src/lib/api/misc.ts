@@ -17,6 +17,9 @@ import type {
   FontInfo,
   FsListing,
   GradeInfo,
+  ExportPlan,
+  MatchExportRequestPayload,
+  MusicPeaks,
   MusicTrack,
   HostedSyncSettings,
   Job,
@@ -218,6 +221,11 @@ export const miscApi = {
     form.append("file", file, file.name);
     return request<MusicTrack>("/api/music", { method: "POST", body: form });
   },
+  musicPeaks: (id: string, bins: number) =>
+    request<MusicPeaks>(`/api/music/${encodeURIComponent(id)}/peaks?bins=${bins}`),
+  /** Where the MP4 this body asks for has its cards, stages and song. */
+  planExport: (slug: string, payload: MatchExportRequestPayload) =>
+    request<ExportPlan>(`/api/shooters/${encodeURIComponent(slug)}/export/plan`, { method: "POST", json: payload }),
   deleteMusic: (id: string) => request<void>(`/api/music/${encodeURIComponent(id)}`, { method: "DELETE" }),
   /** The installed Looks with their slots, variants and previews (#1246). */
   listLooks: () =>

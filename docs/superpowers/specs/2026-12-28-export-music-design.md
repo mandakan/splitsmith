@@ -234,8 +234,10 @@ playhead behave as in Coach and Audit. It sits in the Music group:
 
 Play runs the stages' existing audit audio and the song together in the page
 with the envelope from the plan, so what is heard follows the same points as
-the export. Two media elements, each through a `GainNode`; the song is pulled
-back in step when it drifts more than 50 ms. Cards are silent, and the strip
+the export. Both are decoded and scheduled on one `AudioContext` clock, the
+song in 20 s parts. (Planned as two media elements kept in step; measured in
+WebKit an element's reported time is up to 0.45 s from what it plays, so they
+cannot be. The buffers are sample-exact in both engines.) Cards are silent, and the strip
 does not play Look sounds or the limiter. Must be tried in WebKit and in the
 packaged Mac app, not only in Chromium.
 
