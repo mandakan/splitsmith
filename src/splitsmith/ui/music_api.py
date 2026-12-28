@@ -62,7 +62,7 @@ def music_audio(track_id: str) -> FileResponse:
 @router.get("/api/music/{track_id}/part", response_class=Response)
 def music_part(
     track_id: str,
-    start: Annotated[float, Query(ge=0)],
+    start: Annotated[float, Query(ge=0, le=music.MAX_SECONDS)],
     seconds: Annotated[float, Query(gt=0, le=60)],
 ) -> Response:
     """A stretch of the track as a WAV. The page plays the song against the

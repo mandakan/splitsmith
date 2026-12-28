@@ -7382,7 +7382,7 @@
     "description": "A moment in the song and the moment in the video it falls on.",
     "properties": {
      "song_at": {
-      "maximum": 1800.0,
+      "maximum": 172800.0,
       "minimum": 0.0,
       "title": "Song At",
       "type": "number"
@@ -19771,6 +19771,7 @@
       "name": "start",
       "required": true,
       "schema": {
+       "maximum": 1800,
        "minimum": 0,
        "title": "Start",
        "type": "number"

@@ -130,7 +130,9 @@ export class MixPlayer {
   }
 
   setMix(mix: Mix): void {
-    this.at = Math.min(this.time, mix.seconds);
+    // Settles the clock first: read again later, the time played counts twice.
+    this.silence();
+    this.at = Math.min(this.at, mix.seconds);
     this.mix = mix;
     if (this.playing) void this.start();
   }

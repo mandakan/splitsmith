@@ -109,7 +109,7 @@ export function musicBed(
             ...(at.to === "beep" ? { to: at.to, stage_number: at.stage } : { to: at.to, video_at: at.videoAt }),
           },
         }
-      : { start_at: choice.startAt < track.seconds ? choice.startAt : 0 }),
+      : { start_at: choice.startAt % track.seconds }),
     volume_db: settings.musicVolumeDb,
     during_stages: settings.musicDuringStages,
   };

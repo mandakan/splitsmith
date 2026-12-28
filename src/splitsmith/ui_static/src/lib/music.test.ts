@@ -38,6 +38,10 @@ describe("music", () => {
     expect(bed({ to: "time", videoAt: 7 })).toEqual({ song_at: 48.5, to: "time", video_at: 7 });
   });
 
+  it("keeps the place in the song after it has come round", () => {
+    expect(musicBed(TRACK, { track: TRACK.id, startAt: 212 }, LEVELS)?.start_at).toBe(20);
+  });
+
   it("remembers a choice for its own match and shooter, and survives a broken entry", () => {
     const s = storage();
     saveMusicChoice(s, musicKey("m1", "anna"), { track: TRACK.id, startAt: 12 });

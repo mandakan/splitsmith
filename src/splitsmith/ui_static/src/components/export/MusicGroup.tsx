@@ -123,7 +123,8 @@ export function MusicGroup({ settings, patch, music, strip, busy }: MusicGroupPr
         <>
           {strip ? (
             <MusicStrip
-              key={track.id}
+              // Another shooter's stages have other beeps.
+              key={`${strip.slug} ${track.id}`}
               slug={strip.slug}
               body={strip.body}
               track={track}

@@ -131,6 +131,9 @@ def test_a_moment_marked_after_the_song_came_round_leaves_the_music_alone() -> N
     marked = MusicBed(track=SONG, anchor={"song_at": 100, "to": "time", "video_at": 100})
     assert music.place_music(spine, marked, 40) == before
     assert _at(marked, spine, 100, seconds=40) == 20
+    # In a video longer than any song too.
+    long = MusicBed(track=SONG, anchor={"song_at": 2100, "to": "time", "video_at": 2100})
+    assert music.place_music([_stage(0, 2400, 5, 2300)], long, 40).song_start == 0
 
 
 def test_a_beep_that_is_not_in_the_video_falls_back_and_says_so() -> None:

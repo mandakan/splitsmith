@@ -79,7 +79,9 @@ class MusicAnchor(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    song_at: float = Field(ge=0.0, le=MAX_SECONDS)
+    #: Past the song's end is a later time through it, so the bound is the
+    #: longest video's and not the longest song's.
+    song_at: float = Field(ge=0.0, le=48 * 3600)
     #: ``start`` is where the music's part of the video begins, ``beep`` a
     #: stage's beep, ``time`` a place in the video.
     to: Literal["start", "beep", "time"] = "start"

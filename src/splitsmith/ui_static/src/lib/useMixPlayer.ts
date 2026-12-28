@@ -72,6 +72,8 @@ export function useMixPlayer(slug: string, plan: ExportPlan | null, track: Music
   }, [plan, beeps, slug, track]);
   useEffect(() => {
     if (mix) player().setMix(mix);
+    // No timeline to show, and with it no Pause.
+    else held.current?.pause();
   }, [mix, player]);
 
   return {

@@ -115,6 +115,18 @@ describe("MixPlayer", () => {
     expect(player.time).toBe(50);
   });
 
+  it("keeps its place when the mix changes under it", async () => {
+    const { player, ctx } = fake();
+    await player.play();
+    ctx.currentTime = 130.03;
+    expect(player.time).toBeCloseTo(30, 6);
+    player.setMix({ ...MIX });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(player.time).toBeCloseTo(30, 6);
+    ctx.currentTime = 135.06;
+    expect(player.time).toBeCloseTo(35, 6);
+  });
+
   it("stops at the end, and plays again from the front", async () => {
     const { player, ctx } = fake();
     player.seek(99);
