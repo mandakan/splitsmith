@@ -201,7 +201,18 @@ def test_the_mix_ducks_loops_and_holds_its_ceiling(home: Path) -> None:
     track = _add(_tone(home / "song.wav", 6))
     export = _export(home)
     before = _video_digest(export)
-    mix_music_in_place(export, MusicBed(track=track.id, start_at=2.0))
+    commands: list[list[str]] = []
+    dry = home / "dry.mov"
+
+    def keep(cmd: list[str], **kwargs) -> subprocess.CompletedProcess:
+        # The last command writes the mix: the same one, before the encoder.
+        if "aac" in cmd:
+            commands.append(cmd)
+            subprocess.run([*("pcm_s24le" if a == "aac" else a for a in cmd[:-1]), str(dry)], **kwargs)
+        return subprocess.run(cmd, **kwargs)
+
+    mix_music_in_place(export, MusicBed(track=track.id, start_at=2.0), runner=keep)
+    assert len(commands) == 1
 
     tone = _pcm(export, 440)
     full = tone[60]
@@ -209,8 +220,12 @@ def test_the_mix_ducks_loops_and_holds_its_ceiling(home: Path) -> None:
     assert tone[77] - full == pytest.approx(-14, abs=1.0), "already down before the beep"
     assert tone[160] - full == pytest.approx(0, abs=1.0), "back up, and past the song's own end"
     assert tone[198] < full - 10, "fading out"
+    limited = music.measure_file(dry, ffmpeg_binary="ffmpeg")
+    assert limited.true_peak <= -1.3, "full-scale shots stay under the ceiling"
+    # AAC moves the peaks a little, by how much is the encoder's: ffmpeg 6.1
+    # adds 0.9 dB here and 9 adds none. The ceiling is there to leave room.
     heard = music.measure_file(export, ffmpeg_binary="ffmpeg")
-    assert heard.true_peak <= -1.0, "full-scale shots stay under the ceiling"
+    assert heard.true_peak < 0.0, "and the file does not clip"
     assert _video_digest(export) == before, "the picture is copied"
     assert [p.name for p in home.glob(".*music*")] == []
 

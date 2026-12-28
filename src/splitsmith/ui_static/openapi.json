@@ -12482,6 +12482,7 @@
       "type": "number"
      },
      "seconds": {
+      "exclusiveMinimum": 0.0,
       "title": "Seconds",
       "type": "number"
      }
