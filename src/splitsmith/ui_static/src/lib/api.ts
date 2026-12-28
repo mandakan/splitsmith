@@ -1319,6 +1319,8 @@ export interface CompareGridRequestPayload {
   youtube_playlist_id?: string | null;
   youtube_publish_at?: string | null;
   youtube_notify_subscribers?: boolean;
+  /** Your own music, on the mix; refused hosted. */
+  music?: MusicBedPayload;
 }
 
 /** ``Job.result`` shape for a ``"compare-grid"`` job, mirrors the dict

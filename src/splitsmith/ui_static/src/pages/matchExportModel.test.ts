@@ -15,6 +15,13 @@ import {
 } from "@/pages/matchExportModel";
 
 describe("buildCompareGridPayload", () => {
+  it("carries the music only with a song chosen", () => {
+    const base = { stageNumbers: [1], audioFrom: "mathias", canvas: CANVAS_CHOICES[1], outputName: "g" };
+    const music = { track: "night-drive-0123456789ab", start_at: 0, volume_db: 0, during_stages: "low" as const };
+    expect(buildCompareGridPayload({ ...base, music }).music).toEqual(music);
+    expect(buildCompareGridPayload({ ...base, music: undefined })).not.toHaveProperty("music");
+  });
+
   it("carries the selection and the chosen canvas", () => {
     const payload = buildCompareGridPayload({
       stageNumbers: [3, 1, 2],

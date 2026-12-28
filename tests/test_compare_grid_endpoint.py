@@ -30,6 +30,7 @@ from splitsmith.export_naming import stage_file_base
 from splitsmith.fcpxml_gen import VideoMetadata
 from splitsmith.match_model import Match, MatchStageDefinition, Shooter
 from splitsmith.match_project import MatchProject, StageEntry, StageVideo
+from splitsmith.ui import exports_api as exports_api_mod
 from splitsmith.ui import match_api as match_api_mod
 from splitsmith.ui import server as server_mod
 from tests.ui._helpers import _match_create_app, _MatchClient
@@ -1251,3 +1252,73 @@ def test_a_local_grid_publishes_a_part_per_stage(match_client_with_trims: _Match
     ]
     assert full["parts"][1]["profile"] == "2160-basic"
     assert full["parts"][1]["footage_s"] > 0
+
+
+# --- music (spec 2026-12-28, A6) ----------------------------------------------
+
+_SONG = {"track": "night-drive-0123456789ab"}
+
+
+def _grid_with_music(client: _MatchClient, **extra: Any) -> Any:
+    return client.post(
+        "/api/match/compare-export",
+        json={"stage_numbers": [1, 2], "audio_from": "mathias", "music": _SONG, **extra},
+    )
+
+
+def test_music_reaches_the_mix_with_every_track_named(
+    match_client_with_trims: _MatchClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mixed: list[tuple[Path, Any, dict[str, Any]]] = []
+    monkeypatch.setattr(exports_api_mod, "load_track", lambda _id: None)
+    monkeypatch.setattr(
+        server_mod, "mix_music_in_place", lambda grid, bed, **kw: mixed.append((grid, bed, kw))
+    )
+    response = _grid_with_music(match_client_with_trims)
+    assert response.status_code == 200, response.text
+    job = _wait_for_job(match_client_with_trims, response.json()["id"])
+    assert job["status"] == "succeeded", job
+    ((grid, bed, kwargs),) = mixed
+    assert str(grid) == job["result"]["output_path"] and bed.track == _SONG["track"]
+    names = [a.removeprefix("handler_name=") for a in kwargs["track_args"] if a.startswith("handler_name=")]
+    assert names[0] == "Mix" and len(names) == 3
+    assert job["result"]["degradations"] == []
+
+
+def test_a_grid_that_loses_its_music_is_kept_and_not_uploaded(
+    match_client_with_trims: _MatchClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from splitsmith import youtube_sidecar
+    from splitsmith.audio_dress import DressError
+
+    def fails(*_args: Any, **_kwargs: Any) -> None:
+        raise DressError("ffmpeg failed: no such filter")
+
+    monkeypatch.setattr(exports_api_mod, "load_track", lambda _id: None)
+    monkeypatch.setattr(server_mod, "mix_music_in_place", fails)
+    monkeypatch.setattr(
+        youtube_sidecar, "write_thumbnail", lambda _video, _at, out, **_kw: out.write_bytes(b"jpg")
+    )
+    uploads: list[dict[str, Any]] = []
+    state = match_client_with_trims.app.state.splitsmith_state
+    state.jobs.bodies.register("youtube_upload", lambda handle, **kwargs: uploads.append(kwargs))
+    response = _grid_with_music(match_client_with_trims, youtube_sidecar=True, youtube_upload=True)
+    job = _wait_for_job(match_client_with_trims, response.json()["id"])
+    assert job["status"] == "succeeded" and Path(job["result"]["output_path"]).exists()
+    assert [d["summary"] for d in job["result"]["degradations"]] == [
+        "Music left out: ffmpeg failed: no such filter",
+        "Not uploaded to YouTube, because the music is missing.",
+    ]
+    jobs = match_client_with_trims.get("/api/me/jobs").json()
+    assert uploads == [] and "youtube_upload" not in str(jobs)
+
+
+def test_music_is_refused_for_a_track_that_is_gone_and_hosted(
+    match_client_with_trims: _MatchClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("SPLITSMITH_HOME", str(tmp_path / "home"))
+    gone = _grid_with_music(match_client_with_trims)
+    assert gone.status_code == 400 and "no longer here" in gone.json()["detail"]
+    monkeypatch.setattr(exports_api_mod, "_hosted_mode_active", lambda: True)
+    hosted = _grid_with_music(match_client_with_trims)
+    assert hosted.status_code == 400 and "desktop app only" in hosted.json()["detail"]

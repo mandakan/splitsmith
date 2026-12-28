@@ -195,6 +195,7 @@ Tuning notes:
 - Tracks are files on this computer: `<user_config_dir>/music/<slug>-<12hex>.flac` plus a `.json` with label, length and loudness. Desktop only (`ui/music_api.py`, every route in `LOCAL_ONLY_ROUTES`); hosted keeps no copy of anybody's music.
 - `envelope` is pure: the level over the export's clock from each stage's beep and last shot (`TimelineEntry.beep` / `action_end`), down before the beep and back after the last shot.
 - `audio_dress.mix_music_in_place` mixes it in the pass after the render, with the Look's sounds, and sets the level: one measured gain and an oversampled limiter. An export without music is untouched by all of it. A mix that fails keeps the render, says so, and holds back the YouTube upload (`MatchExportResult.music_left_out`).
+- A grid takes it too: `mp4_grid` writes the same timeline (the shared beep, the last shot of whoever fired last), and the music goes on the mix track only. The shooters' own tracks are copied, with names and default flag restated (`mp4_grid.grid_track_args`).
 
 **`audio.py`** - Audio extraction and caching for multi-stage clips.
 - `ensure_video_audio(...)`: Extract a stage's audio at 48 kHz mono; keyed per-stage per-video so reassignments don't reuse stale caches.

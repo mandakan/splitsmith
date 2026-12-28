@@ -75,6 +75,7 @@ from ..overlay.raster import ChromiumRasterizer, Rasterizer, RasterizerUnavailab
 from ..overlay.text import FALLBACK_BUNDLED_FONT, overlay_font_file
 from ..overlay.theme import OverlayTheme, ThemeName, load_theme, theme_for
 from ..proxy import redact_urls
+from ..render_timeline import TimelineEntry, timeline_path, write_timeline
 from ..runtime import FFmpegCapabilities, ffmpeg_capabilities, quote_filter_value, runtime
 from ..segment_cache import SegmentCache
 from ..youtube_sidecar import Chapter
@@ -87,7 +88,7 @@ from .free_cell import (
     surface_still,
 )
 from .layout import Layout2Up, choose_grid, grid_shape
-from .overlay_data import TileStageData, load_expected_rounds, load_overlay_data
+from .overlay_data import TileStageData, last_shot_seconds, load_expected_rounds, load_overlay_data
 from .overlay_live import write_absent_sprite_sequence, write_sprite_sequence
 from .overlay_sprites import (
     CornerFit,
@@ -2240,6 +2241,14 @@ def audio_track_labels(shooter_labels: Iterable[str]) -> tuple[str, ...]:
     return (MIX_TRACK_LABEL, *shooter_labels)
 
 
+def grid_track_args(shooter_labels: Iterable[str]) -> tuple[str, ...]:
+    """The output arguments that name a finished grid's tracks and make the
+    mix the one that plays, for a pass that writes the file again: neither
+    survives a filter graph on the mix."""
+    labels = audio_track_labels(sorted(shooter_labels))
+    return (*_track_naming_args(labels), *_disposition_args(labels, 0))
+
+
 def _track_naming_args(labels: Sequence[str]) -> tuple[str, ...]:
     """Name each audio track after its shooter.
 
@@ -2637,6 +2646,9 @@ class GridRenderResult:
     #: that does not start at 0:00. Built from the planned durations as
     #: the segments are laid down, the same spine the stitch plays.
     chapters: tuple[Chapter, ...] = ()
+    #: Where each item sits in the video, also written beside it
+    #: (``<stem>-timeline.json``) for a pass after the render to read.
+    timeline: tuple[TimelineEntry, ...] = ()
     #: ``only_stage``: the cache key of everything the stage render
     #: encoded (its segment, its boundary edges, its slate and the slate's
     #: edges), by item or edge name. A stitch handed these (``published=``)
@@ -3361,6 +3373,32 @@ def _stderr_text(completed: subprocess.CompletedProcess) -> str:
     return detail.strip()[-2000:] or "(no output)"
 
 
+def _grid_timeline_entry(
+    item: GridItem, *, at: float, shooters: Sequence[CompareShooterBundle]
+) -> TimelineEntry:
+    """``item``'s nominal span when its segment starts ``at`` seconds into
+    the stitched video, on the single-shooter renderer's terms: cut to cut,
+    with what a transition took off either side put back. A stage's action
+    ends with the last shot of whoever fired last."""
+    start = at - item.head_cut_seconds
+    end = at + item.duration_seconds + item.tail_cut_seconds
+    if isinstance(item, GridCardItem):
+        # The title and closing cards name a stage for their backdrop only.
+        index = item.stage_index if item.kind == "slate" else None
+        return TimelineEntry(kind=item.kind, name=item.name, stage_index=index, start=start, end=end)
+    beep = start + head_pad_of(item.plan)
+    last = last_shot_seconds(shooters, item.plan.stage_number)
+    return TimelineEntry(
+        kind="stage",
+        name=item.name,
+        stage_index=item.index,
+        start=start,
+        end=end,
+        beep=beep,
+        action_end=None if last is None else min(end, beep + last),
+    )
+
+
 def _free_cell_still(
     plan: GridStagePlan,
     *,
@@ -3991,6 +4029,7 @@ def render_grid_mp4(
     prepared: dict[int, _GridPrep] = {}
     pending_half = 0.0
     last_boundary: GridBoundary | None = None
+    written: list[TimelineEntry] = []
     run_starts: dict[int, float] = {}
 
     # The ``summaries`` logo spot: each shooter's logo in their own tile.
@@ -4635,6 +4674,10 @@ def render_grid_mp4(
                 if last_boundary is not None and segments:
                     segments.pop()
                     elapsed -= last_boundary.duration_seconds
+                    # The boundary's entry goes with it, and the item before
+                    # it ends where its own segment does.
+                    written.pop()
+                    written[-1] = replace(written[-1], end=elapsed)
                     note = (
                         f"transition into {item.name} dropped: the item was not rendered, and "
                         f"{items[i - 1].name}'s last {last_boundary.duration_seconds / 2.0:g}s went with it"
@@ -4644,10 +4687,20 @@ def render_grid_mp4(
                 last_boundary = None
                 continue
             segments.append(segment)
+            written.append(_grid_timeline_entry(item, at=elapsed, shooters=shooters))
             elapsed += item.duration_seconds
             last_boundary = None
             if boundary_segment is not None and boundary is not None:
                 segments.append(boundary_segment)
+                written.append(
+                    TimelineEntry(
+                        kind="transition",
+                        name=boundary.name,
+                        stage_index=None,
+                        start=elapsed,
+                        end=elapsed + boundary.duration_seconds,
+                    )
+                )
                 elapsed += boundary.duration_seconds
                 pending_half = boundary.duration_seconds / 2.0
                 last_boundary = boundary
@@ -4703,6 +4756,7 @@ def render_grid_mp4(
     if segment_cache is not None:
         segment_cache.evict(keep=encoder.used_keys)
 
+    write_timeline(timeline_path(output_path), tuple(written))
     if chapters and chapters[0].start_seconds > 0.0:
         chapters.insert(0, Chapter(start_seconds=0.0, title=match_title or "Intro"))
     return GridRenderResult(
@@ -4710,6 +4764,7 @@ def render_grid_mp4(
         stages=tuple(outcomes),
         degradations=(*degradations, *transition_notes),
         chapters=tuple(chapters),
+        timeline=tuple(written),
     )
 
 
@@ -4743,6 +4798,7 @@ __all__ = [
     "StageOverlayPlan",
     "TileClock",
     "audio_track_labels",
+    "grid_track_args",
     "build_card_segment_command",
     "build_concat_command",
     "build_stage_command",

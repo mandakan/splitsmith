@@ -52,7 +52,7 @@ from .context import (
     current_share_request,
 )
 from .export_slot import export_slot
-from .exports_api import CompareGridRequest, MatchExportRequest
+from .exports_api import CompareGridRequest, MatchExportRequest, check_music
 from .http_errors import ensure_source_reachable
 from .identity_media import effective_identity, ensure_local_event_logo, event_logo_storage_key, logo_response
 from .jobs import Job
@@ -1897,6 +1897,7 @@ async def export_compare_grid(request: Request, req: CompareGridRequest) -> JSON
     match_root, match = _server._resolve_match_context(state)
     if not req.stage_numbers:
         raise HTTPException(status_code=400, detail="stage_numbers cannot be empty")
+    check_music(req.music)
     try:
         _server._compare_output_stem(req.output_name)
     except ValueError as exc:

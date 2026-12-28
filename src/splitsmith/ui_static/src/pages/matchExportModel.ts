@@ -92,6 +92,8 @@ export function buildCompareGridPayload(input: {
   kinds?: readonly string[];
   /** "Use Breakdown"; sent only when off, so an untouched body stays as it was. */
   useBreakdown?: boolean;
+  /** Your own music (``lib/music.musicBed``), on the mix everyone hears. */
+  music?: MusicBedPayload;
 }): CompareGridRequestPayload {
   const payload: CompareGridRequestPayload = {
     stage_numbers: [...input.stageNumbers].sort((a, b) => a - b),
@@ -111,6 +113,7 @@ export function buildCompareGridPayload(input: {
     Object.assign(payload, gridExportFields(input.render, input.look));
   }
   if (input.useBreakdown === false) payload.breakdown = false;
+  if (input.music) payload.music = input.music;
   if (input.overlay) {
     payload.overlay = true;
     const hold = input.summaryHoldSeconds ?? 0;

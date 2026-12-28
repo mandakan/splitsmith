@@ -375,6 +375,8 @@ class CompareGridRequest(BaseModel):
     youtube_playlist_id: str | None = None
     youtube_publish_at: datetime | None = None
     youtube_notify_subscribers: bool = True
+    #: Your own music on the mix, the track that plays; desktop only.
+    music: MusicBed | None = None
 
     @model_validator(mode="after")
     def _grid_upload_needs_a_sidecar(self) -> CompareGridRequest:
@@ -675,6 +677,19 @@ def match_export_needs_renderer(req: MatchExportRequest) -> bool:
     )
 
 
+def check_music(bed: MusicBed | None) -> None:
+    """The user's own music on an export or a grid: a 400 hosted, where no
+    song is kept, and for a track that is gone."""
+    if bed is None:
+        return
+    if _hosted_mode_active():
+        raise HTTPException(status_code=400, detail="music plays on exports in the desktop app only")
+    try:
+        load_track(bed.track)
+    except MusicError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+
+
 def check_match_export(state: Any, slug: str, req: MatchExportRequest) -> None:
     """The match export's pre-flight: stages chosen, pads within the
     project's trim buffers, each stage with a primary, a beep and a
@@ -691,13 +706,7 @@ def check_match_export(state: Any, slug: str, req: MatchExportRequest) -> None:
         # Your own LUTs are files on the desktop that uploaded them.
         if req.grade.startswith("user:"):
             raise HTTPException(status_code=400, detail="your own LUTs grade exports in the desktop app only")
-        if req.music is not None:
-            raise HTTPException(status_code=400, detail="music plays on exports in the desktop app only")
-    if req.music is not None:
-        try:
-            load_track(req.music.track)
-        except MusicError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from None
+    check_music(req.music)
     project = state.shooter_project(slug)
     if not req.stage_numbers:
         raise HTTPException(status_code=400, detail="stage_numbers cannot be empty")
