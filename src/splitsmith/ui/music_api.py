@@ -8,11 +8,12 @@ import tempfile
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from .. import music
+from .. import waveform as waveform_helpers
 from ..runtime import runtime
 
 router = APIRouter()
@@ -52,6 +53,17 @@ def music_audio(track_id: str) -> FileResponse:
     """The track, for the page to play (range requests answered)."""
     try:
         return FileResponse(music.track_path(track_id), media_type="audio/flac")
+    except music.MusicError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+
+
+@router.get("/api/music/{track_id}/peaks")
+def music_peaks(
+    track_id: str, bins: Annotated[int, Query(ge=16, le=16_384)] = 4096
+) -> waveform_helpers.PeaksResult:
+    """The song's waveform, for lining it up with the video."""
+    try:
+        return waveform_helpers.ensure_peaks(music.track_path(track_id), bins)
     except music.MusicError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from None
 

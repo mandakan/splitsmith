@@ -416,26 +416,21 @@ def _music_graph(
 ) -> tuple[list[str], list[str]]:
     """The export, the Look's sounds and the music joined in ``[mix]``."""
     track = music.load_track(bed.track)
-    start, end = music.music_span(timeline)
-    length = end - start
+    place = music.place_music(timeline, bed, track.seconds)
+    length = place.end - place.start
     if length <= 0:
         raise DressError("the video has nowhere for the music to play")
     inputs, parts, labels = _sound_graph(export, placed)
     index = len(labels)
     inputs += ["-stream_loop", "-1", "-i", str(music.track_path(bed.track))]
-    fade_in, fade_out = min(music.FADE_IN_S, length / 2), min(music.FADE_OUT_S, length / 2)
-    gain_db = music.MUSIC_LUFS - track.lufs + bed.volume_db
-    curve = music.volume_expression(music.envelope(timeline, bed.during_stages))
+    curve = music.volume_expression(music.levels(timeline, bed, track, place))
     filters = [
         AUDIO_NORMALIZE,
-        f"atrim=start={_seconds(bed.start_at % track.seconds)}:duration={_seconds(length)}",
+        f"atrim=start={_seconds(place.song_start)}:duration={_seconds(length)}",
         "asetpts=PTS-STARTPTS",
-        f"volume={gain_db:.2f}dB",
-        f"afade=t=in:d={_seconds(fade_in)}",
-        f"afade=t=out:st={_seconds(length - fade_out)}:d={_seconds(fade_out)}",
     ]
-    if start > 0:
-        filters.append(f"adelay={round(start * 1000)}:all=1")
+    if place.start > 0:
+        filters.append(f"adelay={round(place.start * 1000)}:all=1")
     # The curve is read once a frame: short ones, or its ramps are steps.
     filters += ["asetnsamples=n=256:p=0", f"volume='{curve}':eval=frame"]
     parts.append(f"[{index}:a]" + ",".join(filters) + "[music]")
@@ -504,6 +499,7 @@ def mix_music_in_place(
     (``mp4_grid.grid_track_args``) keeps the shooters' own tracks: the music
     is on the first, the mix."""
     notes: tuple[str, ...] = ()
+    where: str | None = None
     placed: tuple[Placed, ...] = ()
     mixed = export.with_name(f".{export.stem}.music{export.suffix}")
 
@@ -514,6 +510,7 @@ def mix_music_in_place(
 
     try:
         timeline = read_timeline(timeline_path(export))
+        where = music.place_music(timeline, bed, music.load_track(bed.track).seconds).note
         if look_root is not None and sounds_folder_has_files(look_root):
             try:
                 found, notes = place_template_cues(load_sound_map(look_root), timeline, look_root / "sounds")
@@ -538,4 +535,4 @@ def mix_music_in_place(
         raise DressError(str(exc)) from exc
     finally:
         mixed.unlink(missing_ok=True)
-    return DressResult(path=export, notes=notes)
+    return DressResult(path=export, notes=(where, *notes) if where else notes)

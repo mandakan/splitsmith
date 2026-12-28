@@ -4163,6 +4163,16 @@
       "title": "Items",
       "type": "array"
      },
+     "music": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PlanMusic"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "seconds": {
       "title": "Seconds",
       "type": "number"
@@ -4170,6 +4180,7 @@
     },
     "required": [
      "items",
+     "music",
      "seconds"
     ],
     "title": "ExportPlan",
@@ -7366,10 +7377,71 @@
     "title": "MultipartPartUrlRequest",
     "type": "object"
    },
+   "MusicAnchor": {
+    "additionalProperties": false,
+    "description": "A moment in the song and the moment in the video it falls on.",
+    "properties": {
+     "song_at": {
+      "maximum": 1800.0,
+      "minimum": 0.0,
+      "title": "Song At",
+      "type": "number"
+     },
+     "stage_number": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stage Number"
+     },
+     "to": {
+      "default": "start",
+      "enum": [
+       "start",
+       "beep",
+       "time"
+      ],
+      "title": "To",
+      "type": "string"
+     },
+     "video_at": {
+      "anyOf": [
+       {
+        "maximum": 86400.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Video At"
+     }
+    },
+    "required": [
+     "song_at"
+    ],
+    "title": "MusicAnchor",
+    "type": "object"
+   },
    "MusicBed": {
     "additionalProperties": false,
     "description": "The music an export asks for.",
     "properties": {
+     "anchor": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MusicAnchor"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "during_stages": {
       "default": "low",
       "enum": [
@@ -7583,6 +7655,44 @@
     "title": "PaletteSourcesRequest",
     "type": "object"
    },
+   "PeaksResult": {
+    "description": "Wire shape returned by :func:`compute_peaks` and the peaks endpoint.",
+    "properties": {
+     "bins": {
+      "title": "Bins",
+      "type": "integer"
+     },
+     "duration": {
+      "title": "Duration",
+      "type": "number"
+     },
+     "peaks": {
+      "items": {
+       "type": "number"
+      },
+      "title": "Peaks",
+      "type": "array"
+     },
+     "sample_rate": {
+      "title": "Sample Rate",
+      "type": "integer"
+     },
+     "start": {
+      "default": 0.0,
+      "title": "Start",
+      "type": "number"
+     }
+    },
+    "required": [
+     "bins",
+     "duration",
+     "peaks",
+     "sample_rate",
+     "start"
+    ],
+    "title": "PeaksResult",
+    "type": "object"
+   },
    "PlaceholderStagesRequest": {
     "description": "Bootstrap request: create N placeholder stages without a scoreboard.",
     "properties": {
@@ -7690,6 +7800,60 @@
      "start"
     ],
     "title": "PlanItem",
+    "type": "object"
+   },
+   "PlanMusic": {
+    "description": "The song on the video (``music.Placement``) and its level.",
+    "properties": {
+     "end": {
+      "title": "End",
+      "type": "number"
+     },
+     "levels": {
+      "items": {
+       "maxItems": 2,
+       "minItems": 2,
+       "prefixItems": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        }
+       ],
+       "type": "array"
+      },
+      "title": "Levels",
+      "type": "array"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "song_start": {
+      "title": "Song Start",
+      "type": "number"
+     },
+     "start": {
+      "title": "Start",
+      "type": "number"
+     }
+    },
+    "required": [
+     "end",
+     "levels",
+     "note",
+     "song_start",
+     "start"
+    ],
+    "title": "PlanMusic",
     "type": "object"
    },
    "ProfileBody": {
@@ -19586,6 +19750,58 @@
      }
     },
     "summary": "Music Audio"
+   }
+  },
+  "/api/music/{track_id}/peaks": {
+   "get": {
+    "description": "The song's waveform, for lining it up with the video.",
+    "operationId": "music_peaks_api_music__track_id__peaks_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "track_id",
+      "required": true,
+      "schema": {
+       "title": "Track Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "bins",
+      "required": false,
+      "schema": {
+       "default": 4096,
+       "maximum": 16384,
+       "minimum": 16,
+       "title": "Bins",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PeaksResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Music Peaks"
    }
   },
   "/api/scoreboard/matches/{content_type}/{match_id}": {

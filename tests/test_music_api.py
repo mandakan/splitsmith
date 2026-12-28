@@ -57,9 +57,15 @@ def test_a_song_is_added_listed_played_and_deleted(client) -> None:
     url = f"/api/music/{track['id']}/audio"
     played = client.get(url, headers={"Range": "bytes=0-3"})
     assert played.status_code == 206 and played.content == b"fLaC"
+    peaks = client.get(f"/api/music/{track['id']}/peaks", params={"bins": 64})
+    assert peaks.status_code == 200, peaks.text
+    assert len(peaks.json()["peaks"]) == 64 and peaks.json()["duration"] == pytest.approx(2, abs=0.05)
+    assert client.get("/api/music").json() == {"tracks": [track]}, "the kept peaks are no track"
     assert client.delete(f"/api/music/{track['id']}").status_code == 204
     assert client.get("/api/music").json() == {"tracks": []}
     assert client.get(url).status_code == 404
+    assert client.get(f"/api/music/{track['id']}/peaks").status_code == 404
+    assert list(music.tracks_dir().iterdir()) == []
 
 
 @pytest.mark.integration

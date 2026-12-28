@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -72,6 +73,112 @@ def test_the_music_plays_between_the_intro_and_the_outro_clip() -> None:
     spine = [_card("intro", 0, 4), _stage(4, 20, 8, 15), _card("outro", 20, 26)]
     assert music.music_span(spine) == (4, 20)
     assert music.music_span(spine[1:2]) == (0.0, 20)
+
+
+# -- lined up with the video ---------------------------------------------------
+
+
+def _numbered(entry: TimelineEntry, number: int) -> TimelineEntry:
+    return replace(entry, stage_number=number)
+
+
+def _at(
+    bed: MusicBed, timeline: list[TimelineEntry], video: float, *, seconds: float = 200.0
+) -> float | None:
+    """What of the song is heard at ``video``; ``None`` for silence."""
+    place = music.place_music(timeline, bed, seconds)
+    if not place.start <= video < place.end:
+        return None
+    return (place.song_start + video - place.start) % seconds
+
+
+SONG = "song-0123456789ab"
+
+
+def _beep(number: int, song_at: float) -> MusicBed:
+    return MusicBed(track=SONG, anchor={"song_at": song_at, "to": "beep", "stage_number": number})
+
+
+def test_a_moment_in_the_song_lands_on_the_same_beep_whatever_the_video_is() -> None:
+    """A card skipped, a stage left out, a transition: the beep moves, and
+    the moment moves with it."""
+    one, two = _numbered(_stage(3, 25, 8, 20), 1), _numbered(_stage(25, 50, 30, 45, 1), 4)
+    spine = [_card("title_page", 0, 3), one, two]
+    assert _at(_beep(4, 48), spine, 30) == 48
+    no_card = [_numbered(_stage(0, 22, 5, 17), 1), _numbered(_stage(22, 47, 27, 42, 1), 4)]
+    assert _at(_beep(4, 48), no_card, 27) == 48
+    assert _at(_beep(4, 48), [_numbered(_stage(0, 25, 5, 20), 4)], 5) == 48
+    fade = [one, _card("transition", 24.5, 25.5), two]
+    assert _at(_beep(4, 48), fade, 30) == 48
+
+
+def test_a_moment_early_in_the_song_starts_it_after_the_video_does() -> None:
+    spine = [_card("title_page", 0, 3), _numbered(_stage(3, 25, 8, 20), 1)]
+    assert music.place_music(spine, _beep(1, 2), 200) == music.Placement(start=6, end=25, song_start=0)
+    assert _at(_beep(1, 2), spine, 5.9) is None and _at(_beep(1, 2), spine, 8) == 2
+
+
+def test_a_song_shorter_than_the_video_still_lands_its_moment() -> None:
+    spine = [_numbered(_stage(0, 25, 5, 20), 1), _numbered(_stage(25, 130, 100, 120, 1), 2)]
+    # 100 s before the moment is before the song: it starts late.
+    assert _at(_beep(2, 30), spine, 100, seconds=40) == 30
+    assert music.place_music(spine, _beep(2, 30), 40).start == 70
+
+
+def test_a_moment_marked_after_the_song_came_round_leaves_the_music_alone() -> None:
+    spine = [_numbered(_stage(0, 130, 100, 120), 1)]
+    before = music.place_music(spine, MusicBed(track=SONG), 40)
+    marked = MusicBed(track=SONG, anchor={"song_at": 100, "to": "time", "video_at": 100})
+    assert music.place_music(spine, marked, 40) == before
+    assert _at(marked, spine, 100, seconds=40) == 20
+
+
+def test_a_beep_that_is_not_in_the_video_falls_back_and_says_so() -> None:
+    spine = [_card("intro", 0, 4), _numbered(_stage(4, 25, 9, 20), 1)]
+    place = music.place_music(spine, _beep(7, 12), 200)
+    assert (place.start, place.song_start) == (4, 12)
+    assert place.note == "Stage 7 is not in the video, so the music is lined up with the start."
+
+
+def test_a_free_moment_and_one_past_the_end() -> None:
+    spine = [_numbered(_stage(0, 25, 5, 20), 1)]
+    free = MusicBed(track=SONG, anchor={"song_at": 10, "to": "time", "video_at": 12.5})
+    assert _at(free, spine, 12.5) == 10
+    late = MusicBed(track=SONG, anchor={"song_at": 1, "to": "time", "video_at": 90})
+    place = music.place_music(spine, late, 200)
+    assert (place.start, place.song_start) == (0, 1) and "after the video ends" in (place.note or "")
+
+
+def test_a_start_point_is_the_anchor_on_the_start() -> None:
+    spine = [_card("intro", 0, 4), _numbered(_stage(4, 25, 9, 20), 1)]
+    anchored = MusicBed(track=SONG, anchor={"song_at": 12})
+    assert music.place_music(spine, MusicBed(track=SONG, start_at=12), 200) == music.place_music(
+        spine, anchored, 200
+    )
+
+
+@pytest.mark.parametrize("bad", [{"to": "beep"}, {"to": "time"}, {"to": "end"}, {"song_at": -1}])
+def test_an_anchor_names_its_moment(bad: dict) -> None:
+    with pytest.raises(ValueError):
+        MusicBed(track=SONG, anchor={"song_at": 1, **bad})
+
+
+def test_the_levels_are_the_fades_the_volume_and_the_duck() -> None:
+    track = music.Track(id=SONG, label="Song", seconds=200, lufs=-10)
+    spine = [_stage(0, 60, 20, 40)]
+    bed = MusicBed(track=SONG, volume_db=-3)
+    points = music.levels(spine, bed, track, music.place_music(spine, bed, 200))
+    full = 10 ** (-9 / 20)
+    assert [t for t, _ in points] == sorted({t for t, _ in points})
+    assert points[0] == (0, 0) and points[-1] == (60, 0)
+    assert _level(points, 0.25) == pytest.approx(full / 2)
+    assert _level(points, 10) == pytest.approx(full)
+    assert _level(points, 30) == pytest.approx(full * LOW)
+    assert _level(points, 58.5) == pytest.approx(full / 2)
+    # A stage that opens on its beep: the ramp down and the fade in overlap.
+    tight = [_stage(0, 60, 0.7, 40)]
+    points = music.levels(tight, bed, track, music.place_music(tight, bed, 200))
+    assert _level(points, 0.1) == pytest.approx(full * 0.2 * (1 - (1 - LOW) * 0.3 / 0.4), abs=0.01)
 
 
 # -- tracks ------------------------------------------------------------------
@@ -231,6 +338,19 @@ def test_the_mix_ducks_loops_and_holds_its_ceiling(home: Path) -> None:
     assert heard.true_peak < 0.0, "and the file does not clip"
     assert _video_digest(export) == before, "the picture is copied"
     assert [p.name for p in home.glob(".*music*")] == []
+
+
+@pytest.mark.integration
+@needs_ffmpeg
+def test_the_mix_lines_the_song_up_and_says_when_it_cannot(home: Path) -> None:
+    track = _add(_tone(home / "song.wav", 30))
+    late = MusicBed(track=track.id, anchor={"song_at": 0, "to": "time", "video_at": 4})
+    export = _export(home)
+    assert mix_music_in_place(export, late).notes == ()
+    tone = _pcm(export, 440)
+    assert tone[60] - tone[30] > 40, "silent until the song's own start"
+    lost = _beep(9, 0).model_copy(update={"track": track.id})
+    assert any("Stage 9 is not in the video" in n for n in mix_music_in_place(_export(home), lost).notes)
 
 
 @pytest.mark.integration

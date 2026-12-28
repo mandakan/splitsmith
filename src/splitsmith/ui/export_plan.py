@@ -16,10 +16,11 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from .. import fcpxml_gen, mp4_render
+from .. import fcpxml_gen, mp4_render, music
 from ..audit_data import StageExportError, audit_shots_to_engine_shots, read_audit_data
 from ..fcpxml_gen import VideoMetadata
 from ..match_project import MatchProject
+from ..render_timeline import TimelineEntry
 from . import match_exports
 
 
@@ -40,9 +41,36 @@ class PlanItem(BaseModel):
     estimated: bool = False
 
 
+class PlanMusic(BaseModel):
+    """The song on the video (``music.Placement``) and its level."""
+
+    start: float
+    end: float
+    song_start: float
+    #: What could not be lined up as asked, for the user.
+    note: str | None = None
+    #: (seconds of the video, gain) with straight lines between: the page
+    #: draws and plays these and works out none of its own.
+    levels: list[tuple[float, float]]
+
+
 class ExportPlan(BaseModel):
     seconds: float
     items: list[PlanItem]
+    #: ``None`` when the body asks for no music.
+    music: PlanMusic | None = None
+
+
+def _plan_music(timeline: Sequence[TimelineEntry], bed: music.MusicBed) -> PlanMusic:
+    track = music.load_track(bed.track)
+    place = music.place_music(timeline, bed, track.seconds)
+    return PlanMusic(
+        start=place.start,
+        end=place.end,
+        song_start=place.song_start,
+        note=place.note,
+        levels=list(music.levels(timeline, bed, track, place)),
+    )
 
 
 @lru_cache(maxsize=256)
@@ -109,6 +137,7 @@ def plan_export(
         planned=planned,
     )
     timeline = mp4_render.plan_timeline(built.composition)
+    entries = mp4_render.planned_entries(timeline)
     return ExportPlan(
         seconds=timeline.duration_seconds,
         items=[
@@ -126,6 +155,7 @@ def plan_export(
                 action_end=entry.action_end,
                 estimated=entry.stage_number in estimated,
             )
-            for entry in mp4_render.planned_entries(timeline)
+            for entry in entries
         ],
+        music=_plan_music(entries, request.music) if request.music is not None else None,
     )
