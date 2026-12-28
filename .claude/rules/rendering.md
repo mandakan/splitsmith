@@ -3,6 +3,9 @@ paths:
   - "src/splitsmith/mp4_render.py"
   - "src/splitsmith/composition.py"
   - "src/splitsmith/segment_cache.py"
+  - "src/splitsmith/audio_dress.py"
+  - "src/splitsmith/music.py"
+  - "src/splitsmith/render_timeline.py"
   - "src/splitsmith/stored_segment_cache.py"
   - "src/splitsmith/ui/grid_tiles.py"
   - "src/splitsmith/overlay/**"
@@ -115,6 +118,18 @@ argv test proves nothing about pixels.
   Pinned by `test_compare_mp4_grid_tiles.py` (a split render stitches the
   same segments as one process), `test_a_grid_rendered_stage_by_stage_is_the_one_process_render`
   and `test_hosted_grid_stage_jobs.py`.
+
+## Sound after the render
+
+- Look sounds and the user's music are mixed after the stitch
+  (`audio_dress`), placed by the timeline that was written, never in a
+  segment: a new song re-encodes no video.
+- **The music's level follows the beep and last shot
+  (`music.envelope`), never a compressor**, and nothing else computes it.
+- Only an export with music is levelled, with one measured gain and a
+  limiter at 192 kHz. Never `loudnorm`: shots leave it no headroom and it
+  pumps. The user's volume stays out of the measuring.
+- A mix that fails keeps the render, says so and stops the upload.
 
 ## Live overlay
 

@@ -1208,6 +1208,20 @@
     "title": "Body_upload_grade_api_grades_post",
     "type": "object"
    },
+   "Body_upload_music_api_music_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_upload_music_api_music_post",
+    "type": "object"
+   },
    "Body_upload_own_font_api_looks__name__fonts_post": {
     "properties": {
      "file": {
@@ -6319,6 +6333,16 @@
       ],
       "title": "Match Summary Variant"
      },
+     "music": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MusicBed"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "output_format": {
       "default": "fcpxml",
       "enum": [
@@ -7295,6 +7319,61 @@
      "part_number"
     ],
     "title": "MultipartPartUrlRequest",
+    "type": "object"
+   },
+   "MusicBed": {
+    "additionalProperties": false,
+    "description": "The music an export asks for.",
+    "properties": {
+     "during_stages": {
+      "default": "low",
+      "enum": [
+       "low",
+       "silent"
+      ],
+      "title": "During Stages",
+      "type": "string"
+     },
+     "start_at": {
+      "default": 0.0,
+      "maximum": 1800.0,
+      "minimum": 0.0,
+      "title": "Start At",
+      "type": "number"
+     },
+     "track": {
+      "pattern": "^[a-z0-9][a-z0-9-]{0,40}-[0-9a-f]{12}$",
+      "title": "Track",
+      "type": "string"
+     },
+     "volume_db": {
+      "default": 0.0,
+      "maximum": 6.0,
+      "minimum": -12.0,
+      "title": "Volume Db",
+      "type": "number"
+     }
+    },
+    "required": [
+     "track"
+    ],
+    "title": "MusicBed",
+    "type": "object"
+   },
+   "MusicTracks": {
+    "properties": {
+     "tracks": {
+      "items": {
+       "$ref": "#/components/schemas/Track"
+      },
+      "title": "Tracks",
+      "type": "array"
+     }
+    },
+    "required": [
+     "tracks"
+    ],
+    "title": "MusicTracks",
     "type": "object"
    },
    "NudgeDismissRequest": {
@@ -12385,6 +12464,36 @@
      "tiers"
     ],
     "title": "TiersResponse",
+    "type": "object"
+   },
+   "Track": {
+    "description": "What is known of a track without opening its audio.",
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "lufs": {
+      "title": "Lufs",
+      "type": "number"
+     },
+     "seconds": {
+      "exclusiveMinimum": 0.0,
+      "title": "Seconds",
+      "type": "number"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "lufs",
+     "seconds"
+    ],
+    "title": "Track",
     "type": "object"
    },
    "TriageAttentionOut": {
@@ -19239,6 +19348,127 @@
      }
     },
     "summary": "Models Status"
+   }
+  },
+  "/api/music": {
+   "get": {
+    "description": "Every track kept on this computer.",
+    "operationId": "list_music_api_music_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MusicTracks"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "List Music"
+   },
+   "post": {
+    "description": "Keep a song. 413 past the size cap, 422 for a file with no music.",
+    "operationId": "upload_music_api_music_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_upload_music_api_music_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Track"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Upload Music"
+   }
+  },
+  "/api/music/{track_id}": {
+   "delete": {
+    "operationId": "delete_music_api_music__track_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "track_id",
+      "required": true,
+      "schema": {
+       "title": "Track Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Music"
+   }
+  },
+  "/api/music/{track_id}/audio": {
+   "get": {
+    "description": "The track, for the page to play (range requests answered).",
+    "operationId": "music_audio_api_music__track_id__audio_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "track_id",
+      "required": true,
+      "schema": {
+       "title": "Track Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Music Audio"
    }
   },
   "/api/scoreboard/matches/{content_type}/{match_id}": {

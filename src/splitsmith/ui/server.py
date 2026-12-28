@@ -4780,6 +4780,7 @@ def register_job_bodies(state: AppState) -> None:
                 closing_card=req.closing_card,
                 made_with=req.made_with,
                 look_sounds=req.look_sounds,
+                music=req.music,
                 grade=req.grade,
                 grade_strength=req.grade_strength,
                 account_brand=(
@@ -4836,6 +4837,10 @@ def register_job_bodies(state: AppState) -> None:
                 ]
             except match_export_helpers.MatchExportError as exc:
                 raise RuntimeError(str(exc)) from exc
+
+        uploads = req.youtube_upload and result.fcpxml_path.suffix.lower() == ".mp4"
+        if uploads and result.music_left_out:
+            result.anomalies.append("Not uploaded to YouTube, because the music is missing.")
 
         # The YouTube sidecar JSON is written next to the composed output as
         # "<stem>-youtube.json", not "<stem>.json" -- see the sidecar block
@@ -4925,7 +4930,9 @@ def register_job_bodies(state: AppState) -> None:
         # finished render as failed. Same thread-to-loop bridge as
         # ``_run_trim``'s shot_detect chain. ``again=True`` because the
         # render just rewrote the sidecar: there is no earlier record.
-        if req.youtube_upload and result.fcpxml_path.suffix.lower() == ".mp4":
+        # A video that lost its music stays here: a published one cannot be
+        # swapped for the one the user asked for.
+        if uploads and not result.music_left_out:
             run_sync(
                 state.jobs.submit(
                     kind="youtube_upload",
@@ -12611,8 +12618,10 @@ def create_app(
 
     # The colour grade gallery: presets, your LUTs and their thumbnails.
     from .grades_api import router as grades_router
+    from .music_api import router as music_router
 
     app.include_router(grades_router)
+    app.include_router(music_router)
 
     # The highlight reel: readiness, the moment menu and the render job's
     # submit route (spec 2026-10-18-highlight-reel-design, part 2).

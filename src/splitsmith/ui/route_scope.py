@@ -61,6 +61,11 @@ LOCAL_ONLY_ROUTES: frozenset[tuple[str, str]] = frozenset(
         # Your own colour grade LUTs: files on this machine, like a Look's fonts.
         ("GET", "/api/grades/user"),
         ("POST", "/api/grades"),
+        # Your own music: files on this machine; hosted keeps no copy of it.
+        ("GET", "/api/music"),
+        ("POST", "/api/music"),
+        ("GET", "/api/music/{track_id}/audio"),
+        ("DELETE", "/api/music/{track_id}"),
         ("POST", "/api/shooters/{slug}/videos/reveal"),
         # Merges legacy project folders named by path.
         ("POST", "/api/match/merge/plan"),

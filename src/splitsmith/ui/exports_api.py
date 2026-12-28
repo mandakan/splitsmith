@@ -38,6 +38,7 @@ from ..compare.mp4_grid import DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH
 from ..logo_spots import DEFAULT_LOGO_SPOTS, LogoSpot
 from ..looks import look_names
 from ..match_project import trim_blocker
+from ..music import MusicBed, MusicError, load_track
 from ..overlay.hud import OverlayStyleFields
 from ..overlay.theme import ThemeName
 from . import export_storage, match_exports
@@ -217,6 +218,9 @@ class MatchExportRequest(OverlayStyleFields, BaseModel):
     #: after the render (``audio_dress.dress_in_place``); a Look without
     #: sounds is untouched either way.
     look_sounds: bool = True
+    #: Your own music on the rendered MP4 (``splitsmith.music``); the track
+    #: is a file on this computer, so desktop only.
+    music: MusicBed | None = None
     #: The colour grade the footage takes (``splitsmith.grade``): ``look``
     #: (the Look's own, the default: none for a Look without one), ``none``,
     #: ``preset:<id>`` or ``user:<file>``; the MP4 only.
@@ -687,6 +691,13 @@ def check_match_export(state: Any, slug: str, req: MatchExportRequest) -> None:
         # Your own LUTs are files on the desktop that uploaded them.
         if req.grade.startswith("user:"):
             raise HTTPException(status_code=400, detail="your own LUTs grade exports in the desktop app only")
+        if req.music is not None:
+            raise HTTPException(status_code=400, detail="music plays on exports in the desktop app only")
+    if req.music is not None:
+        try:
+            load_track(req.music.track)
+        except MusicError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
     project = state.shooter_project(slug)
     if not req.stage_numbers:
         raise HTTPException(status_code=400, detail="stage_numbers cannot be empty")

@@ -3426,6 +3426,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/music": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Music
+         * @description Every track kept on this computer.
+         */
+        get: operations["list_music_api_music_get"];
+        put?: never;
+        /**
+         * Upload Music
+         * @description Keep a song. 413 past the size cap, 422 for a file with no music.
+         */
+        post: operations["upload_music_api_music_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/music/{track_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Music */
+        delete: operations["delete_music_api_music__track_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/music/{track_id}/audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Music Audio
+         * @description The track, for the page to play (range requests answered).
+         */
+        get: operations["music_audio_api_music__track_id__audio_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/scoreboard/matches/{content_type}/{match_id}": {
         parameters: {
             query?: never;
@@ -7630,6 +7691,11 @@ export interface components {
             /** File */
             file: string;
         };
+        /** Body_upload_music_api_music_post */
+        Body_upload_music_api_music_post: {
+            /** File */
+            file: string;
+        };
         /** Body_upload_own_font_api_looks__name__fonts_post */
         Body_upload_own_font_api_looks__name__fonts_post: {
             /** File */
@@ -10010,6 +10076,7 @@ export interface components {
             match_summary_seconds: number;
             /** Match Summary Variant */
             match_summary_variant?: string | null;
+            music?: components["schemas"]["MusicBed"] | null;
             /**
              * Output Format
              * @default fcpxml
@@ -10459,6 +10526,35 @@ export interface components {
             part_number: number;
             /** Upload Id */
             upload_id: string;
+        };
+        /**
+         * MusicBed
+         * @description The music an export asks for.
+         */
+        MusicBed: {
+            /**
+             * During Stages
+             * @default low
+             * @enum {string}
+             */
+            during_stages: "low" | "silent";
+            /**
+             * Start At
+             * @default 0
+             */
+            start_at: number;
+            /** Track */
+            track: string;
+            /**
+             * Volume Db
+             * @default 0
+             */
+            volume_db: number;
+        };
+        /** MusicTracks */
+        MusicTracks: {
+            /** Tracks */
+            tracks: components["schemas"]["Track"][];
         };
         /**
          * NudgeDismissRequest
@@ -12584,6 +12680,20 @@ export interface components {
             default_tier: string;
             /** Tiers */
             tiers: components["schemas"]["TierInfo"][];
+        };
+        /**
+         * Track
+         * @description What is known of a track without opening its audio.
+         */
+        Track: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Lufs */
+            lufs: number;
+            /** Seconds */
+            seconds: number;
         };
         /**
          * TriageAttentionOut
@@ -17857,6 +17967,117 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    list_music_api_music_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicTracks"];
+                };
+            };
+        };
+    };
+    upload_music_api_music_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_music_api_music_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Track"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_music_api_music__track_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    music_audio_api_music__track_id__audio_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

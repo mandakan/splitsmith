@@ -7,6 +7,8 @@ export's timeline sidecar (:mod:`splitsmith.render_timeline`), places each
 cue on every item of its kind and mixes them over the export's own audio,
 which it keeps (or ducks under a bed). The video is copied, so dressing is
 seconds, not a re-render, and the export it reads is left as it was.
+:func:`mix_music_in_place` is the same pass with the user's own music in it
+(:mod:`splitsmith.music`), and the only one that sets the export's level.
 
 A cue is one of two things:
 
@@ -29,7 +31,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from . import fs_atomic
+from . import fs_atomic, music
 from .looks import sounds_folder_has_files
 from .reel.render import AUDIO_NORMALIZE
 from .render_timeline import TimelineEntry, read_timeline, timeline_path
@@ -211,7 +213,19 @@ def dress_command(
     """The export's video copied, its audio kept (ducked under any bed that
     asks) with every placed sound mixed over it and limited, encoded at
     ``audio_bitrate`` (the render's own: the YouTube preset's is 384k)."""
-    args: list[str] = [ffmpeg_binary, "-hide_banner", "-y", "-i", str(export)]
+    inputs, parts, labels = _sound_graph(export, placed)
+    parts.append(
+        f"{''.join(labels)}amix=inputs={len(labels)}:normalize=0:duration=first,alimiter=limit=0.95[aout]"
+    )
+    return _encode_command(
+        inputs, parts, output_path=output_path, ffmpeg_binary=ffmpeg_binary, audio_bitrate=audio_bitrate
+    )
+
+
+def _sound_graph(export: Path, placed: Sequence[Placed]) -> tuple[list[str], list[str], list[str]]:
+    """The export's audio and every placed sound as ``(inputs, filters,
+    labels)``, one label a sound, for a mix to join."""
+    args: list[str] = ["-i", str(export)]
     parts: list[str] = []
     base = f"[0:a]{AUDIO_NORMALIZE}"
     for p in placed:
@@ -247,9 +261,14 @@ def dress_command(
         filters.append(f"volume={_seconds(p.gain)}")
         parts.append(f"[{index}:a]" + ",".join(filters) + f"[s{index}]")
         labels.append(f"[s{index}]")
-    parts.append(
-        f"{''.join(labels)}amix=inputs={len(labels)}:normalize=0:duration=first,alimiter=limit=0.95[aout]"
-    )
+    return args, parts, labels
+
+
+def _encode_command(
+    inputs: Sequence[str], parts: Sequence[str], *, output_path: Path, ffmpeg_binary: str, audio_bitrate: str
+) -> tuple[str, ...]:
+    """The first input's video copied beside the graph's ``[aout]``."""
+    args: list[str] = [ffmpeg_binary, "-hide_banner", "-y", *inputs]
     args += ["-filter_complex", ";".join(parts), "-map", "0:v", "-map", "[aout]", "-map_chapters", "0"]
     args += [
         "-c:v",
@@ -369,3 +388,138 @@ def dress_in_place(
         mixed.unlink(missing_ok=True)
         raise DressError(f"the mix could not replace the render: {exc}") from exc
     return DressResult(path=export, notes=result.notes)
+
+
+#: The level an export with music is aimed at, the most it is raised by, and
+#: the ceiling its peaks are held under. Shots sit at full scale already, so
+#: the limiter takes what the gain pushes over and the result lands up to
+#: 2 LU under the aim (spec 2026-12-28, A4). ``loudnorm`` is no use here: with
+#: no headroom it leaves linear mode and rides the level between the shots.
+TARGET_LUFS = -14.0
+MAX_GAIN_DB = 12.0
+CEILING_DB = -1.5
+
+
+def _music_graph(
+    export: Path, placed: Sequence[Placed], timeline: Sequence[TimelineEntry], bed: music.MusicBed
+) -> tuple[list[str], list[str]]:
+    """The export, the Look's sounds and the music joined in ``[mix]``."""
+    track = music.load_track(bed.track)
+    start, end = music.music_span(timeline)
+    length = end - start
+    if length <= 0:
+        raise DressError("the video has nowhere for the music to play")
+    inputs, parts, labels = _sound_graph(export, placed)
+    index = len(labels)
+    inputs += ["-stream_loop", "-1", "-i", str(music.track_path(bed.track))]
+    fade_in, fade_out = min(music.FADE_IN_S, length / 2), min(music.FADE_OUT_S, length / 2)
+    gain_db = music.MUSIC_LUFS - track.lufs + bed.volume_db
+    curve = music.volume_expression(music.envelope(timeline, bed.during_stages))
+    filters = [
+        AUDIO_NORMALIZE,
+        f"atrim=start={_seconds(bed.start_at % track.seconds)}:duration={_seconds(length)}",
+        "asetpts=PTS-STARTPTS",
+        f"volume={gain_db:.2f}dB",
+        f"afade=t=in:d={_seconds(fade_in)}",
+        f"afade=t=out:st={_seconds(length - fade_out)}:d={_seconds(fade_out)}",
+    ]
+    if start > 0:
+        filters.append(f"adelay={round(start * 1000)}:all=1")
+    # The curve is read once a frame: short ones, or its ramps are steps.
+    filters += ["asetnsamples=n=256:p=0", f"volume='{curve}':eval=frame"]
+    parts.append(f"[{index}:a]" + ",".join(filters) + "[music]")
+    labels.append("[music]")
+    parts.append(f"{''.join(labels)}amix=inputs={len(labels)}:normalize=0:duration=first[mix]")
+    return inputs, parts
+
+
+def _level_filters(measured: music.Loudness) -> str:
+    """One gain for the whole export, then a limiter at four times the rate,
+    where it sees the peaks between the samples."""
+    gain = min(MAX_GAIN_DB, TARGET_LUFS - measured.lufs)
+    ceiling = 10 ** (CEILING_DB / 20)
+    return (
+        f"volume={gain:.2f}dB,aresample=192000,"
+        f"alimiter=limit={ceiling:.4f}:level=false:attack=0.5:release=30,aresample=48000"
+    )
+
+
+def _mix_music(
+    export: Path,
+    placed: Sequence[Placed],
+    timeline: Sequence[TimelineEntry],
+    bed: music.MusicBed,
+    output_path: Path,
+    run: Callable[[Sequence[str]], subprocess.CompletedProcess],
+    ffmpeg_binary: str,
+    audio_bitrate: str,
+) -> None:
+    """Measure the mix, then write it at its level."""
+    # The volume is left out of the measuring: measured in, turning the music
+    # down would raise everything again and undo half of what was asked.
+    inputs, level = _music_graph(export, placed, timeline, bed.model_copy(update={"volume_db": 0.0}))
+    # Only the audio is mapped, so no picture is decoded for it.
+    heard = run(music.ebur128_command(inputs, ";".join(level), ffmpeg_binary=ffmpeg_binary, label="[mix]"))
+    measured = music.parse_ebur128(heard.stderr or "")
+    inputs, parts = _music_graph(export, placed, timeline, bed)
+    run(
+        _encode_command(
+            inputs,
+            [*parts, f"[mix]{_level_filters(measured)}[aout]"],
+            output_path=output_path,
+            ffmpeg_binary=ffmpeg_binary,
+            audio_bitrate=audio_bitrate,
+        )
+    )
+
+
+def mix_music_in_place(
+    export: Path,
+    bed: music.MusicBed,
+    *,
+    look_root: Path | None = None,
+    ffmpeg_binary: str = "ffmpeg",
+    runner: Runner = subprocess.run,
+    audio_bitrate: str = "192k",
+) -> DressResult:
+    """Mix ``bed`` over ``export``, with the Look's sounds when ``look_root``
+    is given, set the level of the whole and put it where the export was. A
+    Look's own music gives way to the user's. Sounds of the Look that cannot
+    be read are a note; music that cannot be mixed is a :class:`DressError`,
+    and the export is left as it was rendered."""
+    notes: tuple[str, ...] = ()
+    placed: tuple[Placed, ...] = ()
+    mixed = export.with_name(f".{export.stem}.music{export.suffix}")
+
+    def run(cmd: Sequence[str]) -> subprocess.CompletedProcess:
+        return runner(
+            list(cmd), check=True, capture_output=True, text=True, encoding="utf-8", errors="replace"
+        )
+
+    try:
+        timeline = read_timeline(timeline_path(export))
+        if look_root is not None and sounds_folder_has_files(look_root):
+            try:
+                found, notes = place_template_cues(load_sound_map(look_root), timeline, look_root / "sounds")
+                notes = (*notes, *_stages_without_hud(timeline, look_root))
+                placed = tuple(p for p in found if not p.loop)
+            except DressError as exc:
+                notes = (f"Look sounds left out: {exc}",)
+        try:
+            _mix_music(export, placed, timeline, bed, mixed, run, ffmpeg_binary, audio_bitrate)
+        except subprocess.CalledProcessError:
+            if not placed:
+                raise
+            # A sound of the Look's that ffmpeg cannot read costs the Look's
+            # sounds, never the user's music.
+            _mix_music(export, (), timeline, bed, mixed, run, ffmpeg_binary, audio_bitrate)
+            notes = (*notes, "Look sounds left out: one of them could not be read")
+        fs_atomic.replace(mixed, export)
+    except subprocess.CalledProcessError as exc:
+        tail = (exc.stderr or "").strip().splitlines()[-3:]
+        raise DressError(f"ffmpeg failed: {' '.join(tail)}") from exc
+    except (OSError, ValueError, TypeError) as exc:
+        raise DressError(str(exc)) from exc
+    finally:
+        mixed.unlink(missing_ok=True)
+    return DressResult(path=export, notes=notes)

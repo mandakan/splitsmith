@@ -2442,6 +2442,9 @@ async def request_desktop_command(request: Request, req: DesktopCommandRequest) 
             ) from exc
         if not export_req.youtube_upload:
             raise HTTPException(status_code=422, detail="render_upload needs youtube_upload")
+        if export_req.music is not None:
+            # A track is a file on one computer, and no list of them leaves it.
+            raise HTTPException(status_code=422, detail="render_upload takes no music")
         # The pads and sources are checked on the desktop: a mirror has
         # no sources here, and the desktop's project owns the buffers.
         args = {"request": export_req.model_dump(mode="json")}

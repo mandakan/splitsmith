@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Literal
 
 from .. import composition, fcp7xml_render, fcpxml_gen, mp4_render, youtube_sidecar
-from ..audio_dress import DressError, dress_in_place
+from ..audio_dress import DressError, dress_in_place, mix_music_in_place
 from ..audit_data import StageExportError, audit_shots_to_engine_shots, read_audit_data
 from ..config import OutputConfig, StageRounds
 from ..events import confirmed_from_doc
@@ -35,6 +35,7 @@ from ..looks import DEFAULT_VARIANT, LookError, load_look, look_credits
 from ..match_model import is_standard_start
 from ..match_project import MatchProject, StageScorecard
 from ..match_summary import DEFAULT_MATCH_SUMMARY_SECONDS, MatchSummary, build_match_summary
+from ..music import MusicBed
 from ..overlay.theme import ThemeName
 from ..runtime import runtime
 from ..segment_cache import SegmentCache
@@ -368,6 +369,8 @@ class MatchExportRequestData:
     made_with: bool = True
     #: The Look's sounds mixed into the rendered MP4 (``dress_in_place``).
     look_sounds: bool = True
+    #: The user's own music (spec 2026-12-28), MP4 only.
+    music: MusicBed | None = None
     #: The colour grade (``grade.resolve_grade``'s choice) and its strength.
     grade: str = "look"
     grade_strength: float | None = None
@@ -432,6 +435,9 @@ class MatchExportResult:
     stage_count: int
     duration_seconds: float
     anomalies: list[str] = field(default_factory=list)
+    #: The export asked for music and went out without it: nobody publishes
+    #: that for the user.
+    music_left_out: bool = False
 
 
 class MatchExportError(RuntimeError):
@@ -477,6 +483,27 @@ def _mix_look_sounds(output_path: Path, look_name: str, *, youtube_preset: bool)
         logger.exception("mixing the Look's sounds into %s failed", output_path.name)
         return [f"Look sounds left out: {type(exc).__name__}: {exc}"]
     return list(result.notes) if result is not None else []
+
+
+def _mix_music(output_path: Path, request: MatchExportRequestData, *, youtube_preset: bool) -> list[str]:
+    """Mix the user's music (and the Look's sounds, in the same pass) into
+    the rendered MP4. Raises :class:`DressError` with the render intact."""
+    assert request.music is not None
+    look_root: Path | None = None
+    notes: list[str] = []
+    if request.look_sounds:
+        try:
+            look_root = load_look(request.overlay_theme).root
+        except LookError as exc:
+            notes.append(f"Look sounds left out: {exc}")
+    result = mix_music_in_place(
+        output_path,
+        request.music,
+        look_root=look_root,
+        ffmpeg_binary=runtime().ffmpeg_binary,
+        audio_bitrate="384k" if youtube_preset else "192k",
+    )
+    return [*notes, *result.notes]
 
 
 def _resolve_export_grade(request: MatchExportRequestData, anomalies: list[str]) -> ResolvedGrade | None:
@@ -976,6 +1003,10 @@ def export_match(
     # The MP4 renderer reports the timeline it actually wrote -- footage
     # plus every card and clip that made it in -- and what it skipped.
     rendered_seconds: float | None = None
+    music_left_out = False
+    if request.music is not None and request.output_format != "mp4":
+        anomalies.append("Music left out: only the MP4 has music.")
+        music_left_out = True
     try:
         if request.output_format == "fcpxml":
             composition.render_fcpxml(comp, output_path=output_path, config=config)
@@ -993,7 +1024,19 @@ def export_match(
             )
             rendered_seconds = rendered.duration_seconds
             anomalies.extend(rendered.degradations)
-            if request.look_sounds:
+            if request.music is not None:
+                try:
+                    anomalies.extend(_mix_music(output_path, request, youtube_preset=youtube_preset_active))
+                except DressError as exc:
+                    # The render is done and stands, as it was drawn.
+                    logger.warning("mixing music into %s failed: %s", output_path.name, exc)
+                    anomalies.append(f"Music left out: {exc}")
+                    music_left_out = True
+                except Exception as exc:  # noqa: BLE001 -- the render stands; say what failed
+                    logger.exception("mixing music into %s failed", output_path.name)
+                    anomalies.append(f"Music left out: {type(exc).__name__}: {exc}")
+                    music_left_out = True
+            if request.look_sounds and (request.music is None or music_left_out):
                 anomalies.extend(
                     _mix_look_sounds(output_path, request.overlay_theme, youtube_preset=youtube_preset_active)
                 )
@@ -1061,6 +1104,7 @@ def export_match(
             stage_count=len(compositions),
             duration_seconds=rendered_seconds,
             anomalies=anomalies,
+            music_left_out=music_left_out,
         )
     total_seconds = 0.0
     for stage_comp in compositions:
@@ -1079,6 +1123,7 @@ def export_match(
         stage_count=len(compositions),
         duration_seconds=total_seconds,
         anomalies=anomalies,
+        music_left_out=music_left_out,
     )
 
 
