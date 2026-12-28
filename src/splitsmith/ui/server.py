@@ -4928,11 +4928,7 @@ def register_job_bodies(state: AppState) -> None:
         # render just rewrote the sidecar: there is no earlier record.
         # A video that lost its music stays here: a published one cannot be
         # swapped for the one the user asked for.
-        if (
-            req.youtube_upload
-            and result.fcpxml_path.suffix.lower() == ".mp4"
-            and not result.music_left_out
-        ):
+        if req.youtube_upload and result.fcpxml_path.suffix.lower() == ".mp4" and not result.music_left_out:
             run_sync(
                 state.jobs.submit(
                     kind="youtube_upload",
