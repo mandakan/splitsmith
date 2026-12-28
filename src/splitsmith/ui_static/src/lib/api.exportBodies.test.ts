@@ -167,6 +167,7 @@ describe("export wrappers forward every declared field", () => {
       youtube_playlist_id: "PL1",
       youtube_publish_at: "2026-10-03T08:00:00.000Z",
       youtube_notify_subscribers: false,
+      music: { track: "night-drive-0123456789ab", start_at: 12, volume_db: -3, during_stages: "silent" },
     };
     const fetchMock = mockFetch();
     await api.exportCompareGrid(payload);

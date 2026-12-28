@@ -265,18 +265,29 @@ def _sound_graph(export: Path, placed: Sequence[Placed]) -> tuple[list[str], lis
 
 
 def _encode_command(
-    inputs: Sequence[str], parts: Sequence[str], *, output_path: Path, ffmpeg_binary: str, audio_bitrate: str
+    inputs: Sequence[str],
+    parts: Sequence[str],
+    *,
+    output_path: Path,
+    ffmpeg_binary: str,
+    audio_bitrate: str,
+    track_args: Sequence[str] = (),
 ) -> tuple[str, ...]:
-    """The first input's video copied beside the graph's ``[aout]``."""
+    """The first input's video copied beside the graph's ``[aout]``. With
+    ``track_args`` (a grid's, naming every track) the input's other sound
+    tracks are copied after it as they are."""
     args: list[str] = [ffmpeg_binary, "-hide_banner", "-y", *inputs]
-    args += ["-filter_complex", ";".join(parts), "-map", "0:v", "-map", "[aout]", "-map_chapters", "0"]
+    args += ["-filter_complex", ";".join(parts), "-map", "0:v", "-map", "[aout]"]
+    if track_args:
+        args += ["-map", "0:a", "-map", "-0:a:0"]
+    args += ["-map_chapters", "0"]
+    codec = ("-c:a", "copy", "-c:a:0", "aac", "-b:a:0") if track_args else ("-c:a", "aac", "-b:a")
     args += [
         "-c:v",
         "copy",
-        "-c:a",
-        "aac",
-        "-b:a",
+        *codec,
         audio_bitrate,
+        *track_args,
         "-movflags",
         "+faststart",
         str(output_path),
@@ -453,6 +464,7 @@ def _mix_music(
     run: Callable[[Sequence[str]], subprocess.CompletedProcess],
     ffmpeg_binary: str,
     audio_bitrate: str,
+    track_args: Sequence[str],
 ) -> None:
     """Measure the mix, then write it at its level."""
     # The volume is left out of the measuring: measured in, turning the music
@@ -469,6 +481,7 @@ def _mix_music(
             output_path=output_path,
             ffmpeg_binary=ffmpeg_binary,
             audio_bitrate=audio_bitrate,
+            track_args=track_args,
         )
     )
 
@@ -481,12 +494,15 @@ def mix_music_in_place(
     ffmpeg_binary: str = "ffmpeg",
     runner: Runner = subprocess.run,
     audio_bitrate: str = "192k",
+    track_args: Sequence[str] = (),
 ) -> DressResult:
     """Mix ``bed`` over ``export``, with the Look's sounds when ``look_root``
     is given, set the level of the whole and put it where the export was. A
     Look's own music gives way to the user's. Sounds of the Look that cannot
     be read are a note; music that cannot be mixed is a :class:`DressError`,
-    and the export is left as it was rendered."""
+    and the export is left as it was rendered. On a grid ``track_args``
+    (``mp4_grid.grid_track_args``) keeps the shooters' own tracks: the music
+    is on the first, the mix."""
     notes: tuple[str, ...] = ()
     placed: tuple[Placed, ...] = ()
     mixed = export.with_name(f".{export.stem}.music{export.suffix}")
@@ -506,13 +522,13 @@ def mix_music_in_place(
             except DressError as exc:
                 notes = (f"Look sounds left out: {exc}",)
         try:
-            _mix_music(export, placed, timeline, bed, mixed, run, ffmpeg_binary, audio_bitrate)
+            _mix_music(export, placed, timeline, bed, mixed, run, ffmpeg_binary, audio_bitrate, track_args)
         except subprocess.CalledProcessError:
             if not placed:
                 raise
             # A sound of the Look's that ffmpeg cannot read costs the Look's
             # sounds, never the user's music.
-            _mix_music(export, (), timeline, bed, mixed, run, ffmpeg_binary, audio_bitrate)
+            _mix_music(export, (), timeline, bed, mixed, run, ffmpeg_binary, audio_bitrate, track_args)
             notes = (*notes, "Look sounds left out: one of them could not be read")
         fs_atomic.replace(mixed, export)
     except subprocess.CalledProcessError as exc:

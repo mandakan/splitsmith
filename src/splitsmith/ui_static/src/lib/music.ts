@@ -20,6 +20,9 @@ export const NO_MUSIC: MusicChoice = { track: null, startAt: 0 };
 export const VOLUME_MIN_DB = -12;
 export const VOLUME_MAX_DB = 6;
 
+/** The grid is the match's own video, not one shooter's: no slug has a star. */
+export const GRID_MUSIC = "*grid";
+
 export function musicKey(matchId: string | undefined, slug: string): string {
   return `splitsmith.export.music.${matchId ?? "match"}.${slug}`;
 }

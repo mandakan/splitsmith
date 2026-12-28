@@ -758,3 +758,80 @@ def test_a_stage_job_whose_slate_edge_fails_publishes_the_full_slate(tmp_path: P
     slate = cache.lookup(slate_key, suffix=mp4_grid.SEGMENT_SUFFIX)
     assert slate is not None
     assert probe_seconds(slate, ffprobe=ffprobe) == pytest.approx(1.5, abs=FRAME)
+
+
+@pytest.mark.skipif(not ffmpeg_available(), reason="needs ffmpeg and ffprobe on PATH")
+def test_the_grid_says_where_its_stages_are_and_takes_music_on_the_mix_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The timeline beside the grid has each stage's shared beep and the last
+    shot of whoever fired last; the music goes on the mix, and every
+    shooter's own track is the one that was there, name and all."""
+    from splitsmith import music
+    from splitsmith.audio_dress import mix_music_in_place
+    from splitsmith.render_timeline import read_timeline, timeline_path
+
+    ffmpeg = shutil.which("ffmpeg")
+    ffprobe = shutil.which("ffprobe")
+    assert ffmpeg and ffprobe
+    monkeypatch.setenv("SPLITSMITH_HOME", str(tmp_path / "home"))
+    shooters = _two_shooters(tmp_path, ffmpeg=ffmpeg)
+    write_audit(tmp_path / "Mathias-2.json", (1100, 2900))
+    grid = tmp_path / "grid.mp4"
+    done = mp4_grid.render_grid_mp4(
+        shooters,
+        audio_label="Anders",
+        output_path=grid,
+        canvas=mp4_grid.GridCanvas(640, 360, SYNTHETIC_FPS_NUM, SYNTHETIC_FPS_DEN),
+        head_pad_seconds=0.5,
+        tail_pad_seconds=1.0,
+        ffmpeg_binary=ffmpeg,
+        work_dir=tmp_path / "work",
+        transitions=(
+            composition.Transition(from_stage_index=0, to_stage_index=1, kind="fade", duration_seconds=0.6),
+        ),
+    )
+    first, fade, second = done.timeline
+    assert read_timeline(timeline_path(grid)) == done.timeline
+    assert [first.kind, fade.kind, second.kind] == ["stage", "transition", "stage"]
+    assert (first.start, first.beep) == (0.0, 0.5)
+    assert second.start == pytest.approx(first.end) == pytest.approx((fade.start + fade.end) / 2)
+    assert second.beep == pytest.approx(second.start + 0.5)
+    assert first.action_end is not None and second.action_end is not None
+    late = second.action_end - (second.beep or 0) - (first.action_end - (first.beep or 0))
+    assert late == pytest.approx((2900 - 1320) / 1000, abs=0.01), "the last shot of whoever fired last"
+
+    def digest(stream: str) -> str:
+        return subprocess.run(
+            [ffmpeg, "-v", "error", "-i", str(grid), "-map", stream, "-c", "copy", "-f", "md5", "-"],
+            check=True, capture_output=True, text=True, encoding="utf-8",
+        ).stdout  # fmt: skip
+
+    streams = ("0:v:0", "0:a:0", "0:a:1", "0:a:2")
+    before = [digest(s) for s in streams]
+    song = tmp_path / "song.wav"
+    subprocess.run(
+        [ffmpeg, "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=20", str(song)], check=True
+    )
+    track = music.add_track(song, "Song", ffmpeg_binary=ffmpeg)
+    mix_music_in_place(
+        grid,
+        music.MusicBed(track=track.id),
+        ffmpeg_binary=ffmpeg,
+        track_args=mp4_grid.grid_track_args(["Mathias", "Anders"]),
+    )
+    after = [digest(s) for s in streams]
+    assert after[1] != before[1], "the mix has the music"
+    assert (after[0], after[2], after[3]) == (before[0], before[2], before[3]), "nothing else is touched"
+    assert [name for _, name in _streams(grid, ffprobe=ffprobe)] == [
+        "VideoHandler",
+        "Mix",
+        "Anders",
+        "Mathias",
+    ]
+    shown = subprocess.run(
+        [ffprobe, "-v", "error", "-select_streams", "a", "-show_entries", "stream_disposition=default",
+         "-of", "csv=p=0", str(grid)],
+        check=True, capture_output=True, text=True, encoding="utf-8",
+    ).stdout.split()  # fmt: skip
+    assert [line.strip(",") for line in shown] == ["1", "0", "0"], "the mix is the one that plays"

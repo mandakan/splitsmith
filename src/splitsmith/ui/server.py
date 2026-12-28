@@ -150,6 +150,7 @@ from .. import trim as trim_module
 from .. import waveform as waveform_helpers
 from ..access import Feature, FeatureRequiredError, MirrorComputeRefusedError, access_config, features_for
 from ..async_bridge import DbRunner, get_runner, install_runner, run_sync
+from ..audio_dress import DressError, mix_music_in_place
 from ..audit_clock import CLIP_VIDEO_FIELD
 from ..audit_data import StageExportError, audit_shots_to_engine_shots
 from ..audit_revision import REVISION_FIELD, AuditRevisionConflictError, audit_revision
@@ -209,6 +210,7 @@ from ..match_project import (
 )
 from ..match_registry import MatchRegistry
 from ..mp4_render import RenderStep
+from ..music import MusicBed
 from ..observability import StructuredJsonFormatter, init_sentry
 from ..overlay.hud import overlay_data_identity, overlay_settings
 from ..runtime import runtime as process_runtime
@@ -2538,6 +2540,26 @@ def _run_compare_grid_stage(
     )
 
 
+def _mix_grid_music(grid: Path, bed: MusicBed, shooter_labels: Iterable[str]) -> str | None:
+    """Your music on the grid's mix track, in place; the reason when it was
+    left out, and the grid is as it was rendered."""
+    try:
+        mix_music_in_place(
+            grid,
+            bed,
+            ffmpeg_binary=process_runtime().ffmpeg_binary,
+            audio_bitrate=mp4_grid.OUTPUT_AUDIO_BITRATE,
+            track_args=mp4_grid.grid_track_args(shooter_labels),
+        )
+    except DressError as exc:
+        logger.warning("mixing music into %s failed: %s", grid.name, exc)
+        return str(exc)
+    except Exception as exc:  # noqa: BLE001 -- the grid stands; say what failed
+        logger.exception("mixing music into %s failed", grid.name)
+        return f"{type(exc).__name__}: {exc}"
+    return None
+
+
 def _run_compare_grid(
     handle: JobHandle,
     req: CompareGridRequest,
@@ -2691,6 +2713,18 @@ def _run_compare_grid(
                 boundary_runner=_grid_runner(handle),
                 **options,
             )
+        degradations = [{"summary": d.summary, "detail": d.detail} for d in result.degradations]
+        music_left_out = False
+        if req.music is not None:
+            handle.update(message="Mixing the music...")
+            why = _mix_grid_music(result.output_path, req.music, [b.label for b in inputs.filtered])
+            if why is not None:
+                music_left_out = True
+                text = f"Music left out: {why}"
+                degradations.append({"summary": text, "detail": text})
+                if req.youtube_upload:
+                    held = "Not uploaded to YouTube, because the music is missing."
+                    degradations.append({"summary": held, "detail": held})
         # The render's own word on each stage settles its part, whatever
         # its steps reported on the way.
         handle.update_part("stitch", status="done", progress=1.0)
@@ -2753,14 +2787,15 @@ def _run_compare_grid(
                 # What the render did *not* do (#705): a host with no usable
                 # browser or a drawtext-less ffmpeg still renders, and this is
                 # how the viewer learns the hold or the clock was skipped.
-                "degradations": [{"summary": d.summary, "detail": d.detail} for d in result.degradations],
+                "degradations": degradations,
             }
         )
 
         # The upload is its own job, as for one shooter (#1000): its own
         # progress and cancel, and a failed upload never fails the render.
-        # ``again=True``: the render just rewrote the sidecar.
-        if req.youtube_upload and state is not None:
+        # ``again=True``: the render just rewrote the sidecar. A grid that
+        # lost its music stays here: a published video cannot be replaced.
+        if req.youtube_upload and state is not None and not music_left_out:
             run_sync(
                 state.jobs.submit(
                     kind="youtube_upload",

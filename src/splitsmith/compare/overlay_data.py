@@ -73,6 +73,18 @@ def load_expected_rounds(shooters: Sequence[CompareShooterBundle]) -> dict[int, 
     return out
 
 
+def last_shot_seconds(shooters: Sequence[CompareShooterBundle], stage_number: int) -> float | None:
+    """The last shot any shooter fired on the stage, in seconds from the
+    beep the tiles share; ``None`` when nobody's shots are audited."""
+    fired = [
+        shot.time_from_beep
+        for bundle in shooters
+        if (stage := bundle.stages_by_number.get(stage_number)) is not None
+        for shot in _load_shots(stage, breakdown=False)
+    ]
+    return max(fired, default=None)
+
+
 def _load_project(bundle: CompareShooterBundle) -> MatchProject | None:
     """Return the shooter's project, or ``None`` when it cannot be read.
 

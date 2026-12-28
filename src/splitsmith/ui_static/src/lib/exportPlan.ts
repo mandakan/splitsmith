@@ -154,6 +154,10 @@ export interface SummaryLine {
 
 const BREAKDOWN_OFF: SummaryLine = { label: "Breakdown", value: "not used" };
 
+function musicLine(track: string | null): SummaryLine {
+  return track === null ? { label: "Music", value: "off", dim: true } : { label: "Music", value: track };
+}
+
 export function summaryLines(args: {
   mode: ExportMode;
   selected: number;
@@ -196,6 +200,7 @@ export function summaryLines(args: {
     lines.push({ label: "Reference", value: args.reference ?? "—", dim: args.reference === null });
     lines.push({ label: "Canvas", value: args.canvas ?? "—" });
     lines.push(cards);
+    if (args.music !== undefined) lines.push(musicLine(args.music));
     if (args.breakdown === false) lines.push(BREAKDOWN_OFF);
     return lines;
   }
@@ -216,9 +221,7 @@ export function summaryLines(args: {
     args.overlay ? { label: "Overlay", value: args.overlayStyle ?? "on" } : { label: "Overlay", value: "off", dim: true },
   );
   if (args.cams !== null) lines.push({ label: "Cameras", value: args.cams });
-  if (args.music !== undefined) {
-    lines.push(args.music === null ? { label: "Music", value: "off", dim: true } : { label: "Music", value: args.music });
-  }
+  if (args.music !== undefined) lines.push(musicLine(args.music));
   if (args.youtube !== null) {
     lines.push(args.youtube ? { label: "YouTube", value: "preset + sidecar" } : { label: "YouTube", value: "off", dim: true });
   }

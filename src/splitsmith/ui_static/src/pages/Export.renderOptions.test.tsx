@@ -430,6 +430,20 @@ describe("Export music", () => {
     });
   });
 
+  it("the grid keeps a song of its own and sends it", async () => {
+    window.localStorage.setItem("splitsmith.export.music.m1.*grid", JSON.stringify({ track: "other-0123456789ab", startAt: 0 }));
+    vi.mocked(api.listMusic).mockResolvedValue({ tracks: [SONG, { ...SONG, id: "other-0123456789ab", label: "Other" }] });
+    const { user } = await renderPage([shooter("mathias", "Mathias"), shooter("casper", "Casper")]);
+    await user.click(screen.getByRole("button", { name: /compare grid/i }));
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: /Stage 2/i })).toBeChecked());
+    await openGroups(user);
+    expect(screen.getByRole("combobox", { name: "Track" })).toHaveValue("other-0123456789ab");
+    await user.click(screen.getByRole("button", { name: /render grid/i }));
+    await waitFor(() => expect(api.exportCompareGrid).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(api.exportCompareGrid).mock.calls[0][0].music?.track).toBe("other-0123456789ab");
+    window.localStorage.removeItem("splitsmith.export.music.m1.*grid");
+  });
+
   it("a song removed since reads as None and is not asked for", async () => {
     const { user } = await renderPage();
     await user.selectOptions(screen.getByLabelText("Timeline format"), "mp4");

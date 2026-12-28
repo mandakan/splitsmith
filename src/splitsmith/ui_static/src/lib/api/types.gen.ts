@@ -8234,6 +8234,7 @@ export interface components {
              * @default 6
              */
             match_summary_seconds: number;
+            music?: components["schemas"]["MusicBed"] | null;
             /**
              * Output Name
              * @default compare-grid

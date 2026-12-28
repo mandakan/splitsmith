@@ -2430,6 +2430,16 @@
       "title": "Match Summary Seconds",
       "type": "number"
      },
+     "music": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MusicBed"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "output_name": {
       "default": "compare-grid",
       "title": "Output Name",

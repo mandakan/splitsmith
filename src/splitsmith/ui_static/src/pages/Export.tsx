@@ -18,7 +18,7 @@
  */
 
 import { gradeTiles } from "@/lib/grades";
-import { chosenTrack, musicBed } from "@/lib/music";
+import { GRID_MUSIC, chosenTrack, musicBed } from "@/lib/music";
 import { useGrades } from "@/lib/useGrades";
 import { useMusic } from "@/lib/useMusic";
 import { Download, ExternalLink } from "lucide-react";
@@ -146,8 +146,6 @@ function ExportInner({ slug }: { slug: string }) {
   const looksState = useLooks();
   const gradeCatalog = useGrades(deploymentMode === "hosted");
   const hosted = deploymentMode === "hosted";
-  // The songs are files on this computer: no group, and no request, hosted.
-  const music = useMusic(matchId, slug, deploymentMode === "local");
   const ctx = useOutletContext<MatchShellOutletContext>();
   const href = useMatchHref();
   const confirm = useConfirm();
@@ -287,6 +285,8 @@ function ExportInner({ slug }: { slug: string }) {
     gridFreeCell,
     uploadOptions,
   } = view;
+  // The songs are files on this computer: no group, and no request, hosted.
+  const music = useMusic(matchId, mode === "compare" ? GRID_MUSIC : slug, deploymentMode === "local");
   const canvas = CANVAS_CHOICES.find((c) => c.id === settings.canvas) ?? CANVAS_CHOICES[0];
 
   const [selection, setSelection] = useState<Set<number>>(() => new Set());
@@ -375,7 +375,7 @@ function ExportInner({ slug }: { slug: string }) {
   const compare = mode === "compare";
   const multiShooter = shooters.length >= 2;
   const renderedMp4 = mode === "single" && outputFormat === "mp4";
-  const musicShown = renderedMp4 && deploymentMode === "local";
+  const musicShown = (renderedMp4 || compare) && deploymentMode === "local";
   // A remembered song goes with the export only once the list has it.
   const musicPending = musicShown && music.choice.track !== null && !music.loaded && !music.failed;
   const track = chosenTrack(music.tracks, music.choice);
@@ -798,6 +798,7 @@ function ExportInner({ slug }: { slug: string }) {
         uploadOptions,
         youtubeConnected: !!youtubeSettings?.connected,
         useBreakdown: sentBreakdown,
+        music: musicBed(track, music.choice, view),
       });
       const submitted = await api.exportCompareGrid(payload);
       setJob(submitted);
