@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.95.0](https://github.com/mandakan/splitsmith/compare/v0.94.0...v0.95.0) (2026-12-28)
+
+
+### Features
+
+* **export:** line a moment in the song up with a beep, and hear it ([#1828](https://github.com/mandakan/splitsmith/issues/1828)) ([45f2365](https://github.com/mandakan/splitsmith/commit/45f23655586de3e04d51ae3dccfb1bf6f0bfa892))
+
+
+### Refactors
+
+* **export:** build the composition apart from the render, and plan from it ([#1826](https://github.com/mandakan/splitsmith/issues/1826)) ([747ab5e](https://github.com/mandakan/splitsmith/commit/747ab5e161b3aabccdb7f8a2530e9a52bdac2f03))
+
 ## [0.94.0](https://github.com/mandakan/splitsmith/compare/v0.93.1...v0.94.0) (2026-12-28)
 
 
