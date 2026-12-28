@@ -97,7 +97,9 @@ def test_a_stage_not_cut_yet_is_reckoned_from_its_time(project: tuple[Any, Path]
 def test_a_stage_without_shots_or_time_still_has_a_place(project: tuple[Any, Path]) -> None:
     client, exports = project
     audit = exports.parent / "audit" / "stage2.json"
-    audit.write_text(json.dumps({**json.loads(audit.read_text()), "shots": []}), encoding="utf-8")
+    audit.write_text(
+        json.dumps({**json.loads(audit.read_text(encoding="utf-8")), "shots": []}), encoding="utf-8"
+    )
     (exports / "stage2_stage-2_trimmed.mp4").unlink()
     (stage,) = client.post(PLAN, json={"stage_numbers": [2], **PLAIN}).json()["items"]
     assert stage["action_end"] is None and stage["end"] > stage["beep"]
