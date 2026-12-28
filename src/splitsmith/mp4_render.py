@@ -999,16 +999,7 @@ def _render_with_work_dir(
                 generated = True
         if boundary_segment is not None and boundary is not None:
             segments.append((boundary_segment, boundary.duration_seconds))
-            written.append(
-                TimelineEntry(
-                    kind="transition",
-                    name=boundary.name,
-                    stage_index=None,
-                    start=cursor,
-                    end=cursor + boundary.duration_seconds,
-                    cues=boundary_sounds,
-                )
-            )
+            written.append(_boundary_entry(boundary, at=cursor, sounds=boundary_sounds))
             cursor += boundary.duration_seconds
             generated = True
 
@@ -1064,8 +1055,10 @@ def _timeline_entry(item: SpineItem, *, at: float, sounds: tuple[dict[str, Any],
     beep: float | None = None
     overlay: bool | None = None
     action_end: float | None = None
+    stage_number: int | None = None
     if isinstance(item, _StageItem):
         stage_index = item.index
+        stage_number = item.plan.stage.number
         overlay = item.plan.stage.overlay is not None
         beep = start + item.plan.stage.beep_offset_seconds - item.plan.head_trim_seconds
         if item.plan.stage.markers:
@@ -1085,7 +1078,37 @@ def _timeline_entry(item: SpineItem, *, at: float, sounds: tuple[dict[str, Any],
         cues=sounds,
         overlay=overlay,
         action_end=action_end,
+        stage_number=stage_number,
     )
+
+
+def _boundary_entry(
+    boundary: _Boundary, *, at: float, sounds: tuple[dict[str, Any], ...] = ()
+) -> TimelineEntry:
+    return TimelineEntry(
+        kind="transition",
+        name=boundary.name,
+        stage_index=None,
+        start=at,
+        end=at + boundary.duration_seconds,
+        cues=sounds,
+    )
+
+
+def planned_entries(plan: TimelinePlan) -> tuple[TimelineEntry, ...]:
+    """The timeline a render of ``plan`` writes when nothing is skipped,
+    without rendering it. A stage's ``overlay`` and the cues are the
+    render's to say."""
+    entries: list[TimelineEntry] = []
+    cursor = 0.0
+    for index, item in enumerate(plan.items):
+        entries.append(_timeline_entry(item, at=cursor))
+        cursor += item.duration_seconds
+        boundary = plan.boundary_after(index)
+        if boundary is not None:
+            entries.append(_boundary_entry(boundary, at=cursor))
+            cursor += boundary.duration_seconds
+    return tuple(entries)
 
 
 def _item_label(item: SpineItem, timeline: TimelinePlan) -> str:
@@ -2544,5 +2567,6 @@ __all__ = [
     "Mp4RenderResult",
     "TimelinePlan",
     "plan_timeline",
+    "planned_entries",
     "render_mp4",
 ]

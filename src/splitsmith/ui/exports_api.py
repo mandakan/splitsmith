@@ -37,13 +37,14 @@ from ..access import Feature
 from ..compare.mp4_grid import DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH
 from ..logo_spots import DEFAULT_LOGO_SPOTS, LogoSpot
 from ..looks import look_names
-from ..match_project import trim_blocker
+from ..match_project import MatchProject, trim_blocker
 from ..music import MusicBed, MusicError, load_track
 from ..overlay.hud import OverlayStyleFields
 from ..overlay.theme import ThemeName
 from . import export_storage, match_exports
 from .access_gate import require_feature
 from .context import _hosted_mode_active
+from .export_plan import ExportPlan, plan_export
 from .export_slot import export_slot
 from .http_errors import source_unreachable
 from .jobs import Job
@@ -690,6 +691,62 @@ def check_music(bed: MusicBed | None) -> None:
         raise HTTPException(status_code=400, detail=str(exc)) from None
 
 
+def export_request_data(
+    project: MatchProject, req: MatchExportRequest
+) -> match_exports.MatchExportRequestData:
+    """The composer's request from the body: every field the body and the
+    project settle by themselves. The export job adds what only a render
+    needs (logos, the shooter's identity, the brand); the plan needs none of
+    it."""
+    return match_exports.MatchExportRequestData(
+        stage_numbers=tuple(req.stage_numbers),
+        head_pad_seconds=req.head_pad_seconds,
+        tail_pad_seconds=req.tail_pad_seconds,
+        include_secondaries=req.include_secondaries,
+        include_overlay=req.include_overlay,
+        project_name=req.project_name or project.name or "match",
+        pip_layout=req.pip_layout,
+        main_camera=(
+            (project.compare_camera or "primary") if req.main_camera == "default" else req.main_camera
+        ),
+        inset_camera=req.inset_camera,
+        inset_corner=req.inset_corner,
+        inset_size=req.inset_size,
+        output_format=req.output_format,
+        transition_kind=req.transition_kind,
+        transition_duration_seconds=req.transition_duration_seconds,
+        title_kind=req.title_kind,
+        title_duration_seconds=req.title_duration_seconds,
+        intro_path=Path(req.intro_path).expanduser() if req.intro_path else None,
+        outro_path=Path(req.outro_path).expanduser() if req.outro_path else None,
+        youtube_sidecar=req.youtube_sidecar,
+        description_lead=req.description_lead,
+        youtube_preset=req.youtube_preset,
+        title_page=req.title_page,
+        title_page_duration_seconds=req.title_page_duration_seconds,
+        closing_card=req.closing_card,
+        made_with=req.made_with,
+        look_sounds=req.look_sounds,
+        music=req.music,
+        grade=req.grade,
+        grade_strength=req.grade_strength,
+        logo_spots=frozenset(req.logo_spots),
+        watermark_corner="top-right" if req.overlay_position == "top-left" else "top-left",
+        card_variant=req.card_variant,
+        title_page_variant=req.title_page_variant,
+        stage_card_variant=req.stage_card_variant,
+        closing_card_variant=req.closing_card_variant,
+        summary_variant=req.summary_variant,
+        match_summary_variant=req.match_summary_variant,
+        breakdown=req.breakdown,
+        overlay_theme=req.overlay_theme,
+        summary_hold_seconds=req.summary_hold_seconds,
+        match_summary=req.match_summary,
+        match_summary_seconds=req.match_summary_seconds,
+        shooter_label=project.competitor_name,
+    )
+
+
 def check_match_export(state: Any, slug: str, req: MatchExportRequest) -> None:
     """The match export's pre-flight: stages chosen, pads within the
     project's trim buffers, each stage with a primary, a beep and a
@@ -781,6 +838,26 @@ def http_detail_text(exc: HTTPException) -> str:
     if isinstance(detail, dict):
         return str(detail.get("message") or detail.get("detail") or detail)
     return str(detail)
+
+
+@router.post("/api/shooters/{slug}/export/plan", response_model=ExportPlan)
+def plan_match_export(slug: str, req: MatchExportRequest, request: Request) -> ExportPlan:
+    """Where everything sits in the MP4 this body asks for, without
+    rendering it (spec 2026-12-28, B2)."""
+    if req.output_format != "mp4":
+        raise HTTPException(status_code=400, detail="only an MP4 has a plan")
+    if not req.stage_numbers:
+        raise HTTPException(status_code=400, detail="stage_numbers cannot be empty")
+    state = request.app.state.splitsmith_state
+    project = state.shooter_project(slug)
+    try:
+        return plan_export(
+            project, state.shooter_root(slug), req.stage_numbers, export_request_data(project, req)
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=400, detail="a stage in the export is not in the project") from exc
+    except (ValueError, match_exports.MatchExportError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/api/shooters/{slug}/export/match")

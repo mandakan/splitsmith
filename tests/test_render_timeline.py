@@ -88,6 +88,7 @@ def test_the_sidecar_is_plain_json_beside_the_video(tmp_path: Path) -> None:
         "cues": [],
         "overlay": False,
         "action_end": 4.3,
+        "stage_number": None,
     }
 
 

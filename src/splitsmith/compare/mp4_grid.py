@@ -3396,6 +3396,7 @@ def _grid_timeline_entry(
         end=end,
         beep=beep,
         action_end=None if last is None else min(end, beep + last),
+        stage_number=item.plan.stage_number,
     )
 
 
