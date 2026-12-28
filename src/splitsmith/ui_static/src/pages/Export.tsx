@@ -18,7 +18,9 @@
  */
 
 import { gradeTiles } from "@/lib/grades";
+import { chosenTrack, musicBed } from "@/lib/music";
 import { useGrades } from "@/lib/useGrades";
+import { useMusic } from "@/lib/useMusic";
 import { Download, ExternalLink } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
@@ -32,6 +34,7 @@ import { ExportHistory } from "@/components/export/ExportHistory";
 import { ExportProgress } from "@/components/export/ExportProgress";
 import { ExportWarnings } from "@/components/export/ExportWarnings";
 import { LookGroup } from "@/components/export/LookGroup";
+import { MusicGroup } from "@/components/export/MusicGroup";
 import { LookHealth } from "@/components/export/LookHealth";
 import { OutputGroup } from "@/components/export/OutputGroup";
 import { PresetRow } from "@/components/export/PresetRow";
@@ -143,6 +146,8 @@ function ExportInner({ slug }: { slug: string }) {
   const looksState = useLooks();
   const gradeCatalog = useGrades(deploymentMode === "hosted");
   const hosted = deploymentMode === "hosted";
+  // The songs are files on this computer: no group, and no request, hosted.
+  const music = useMusic(matchId, slug, deploymentMode === "local");
   const ctx = useOutletContext<MatchShellOutletContext>();
   const href = useMatchHref();
   const confirm = useConfirm();
@@ -305,6 +310,7 @@ function ExportInner({ slug }: { slug: string }) {
     output: false,
     cut: false,
     look: false,
+    music: false,
   });
   const toggleGroup = (g: SettingsGroup) => setOpenGroups((o) => ({ ...o, [g]: !o[g] }));
 
@@ -369,6 +375,10 @@ function ExportInner({ slug }: { slug: string }) {
   const compare = mode === "compare";
   const multiShooter = shooters.length >= 2;
   const renderedMp4 = mode === "single" && outputFormat === "mp4";
+  const musicShown = renderedMp4 && deploymentMode === "local";
+  // A remembered song goes with the export only once the list has it.
+  const musicPending = musicShown && music.choice.track !== null && !music.loaded && !music.failed;
+  const track = chosenTrack(music.tracks, music.choice);
 
   // Stage time lives on the project (overview rows don't carry it).
   const stageTimeByNumber = useMemo(() => {
@@ -504,7 +514,7 @@ function ExportInner({ slug }: { slug: string }) {
     if (p.body.mode !== mode) selectMode(p.body.mode);
     setSettings((s) => applyBody(s, p.body));
     setActivePresetId(id);
-    setOpenGroups({ output: false, cut: false, look: false });
+    setOpenGroups({ output: false, cut: false, look: false, music: false });
     setLookFocus(null);
   }
 
@@ -611,7 +621,7 @@ function ExportInner({ slug }: { slug: string }) {
     cardSeconds,
   });
 
-  const busy = job?.status === "pending" || job?.status === "running" || queueing || !looksState.loaded;
+  const busy = job?.status === "pending" || job?.status === "running" || queueing || !looksState.loaded || musicPending;
   const canExport = onDesktop
     ? mode === "single" && orderedSelection.length > 0 && !!project && !desktop.busy
     : !busy &&
@@ -742,6 +752,7 @@ function ExportInner({ slug }: { slug: string }) {
           overlayStyle,
           projectName: projectName || project.name,
           uploadTarget: "desk",
+          music: musicBed(track, music.choice, view),
           look: lookRequest.choice,
           kinds: lookRequest.kinds,
           youtubeConnected: !!youtubeSettings?.connected,
@@ -860,6 +871,7 @@ function ExportInner({ slug }: { slug: string }) {
         ? camsSummary(camOptions, camChoices, project?.compare_camera ? mountLabel(project.compare_camera) : "Primary")
         : null,
     youtube: renderedMp4 ? youtube : null,
+    music: musicShown ? (track?.label ?? null) : undefined,
     gridCamera: project?.compare_camera ?? null,
     reference: shooters.find((s) => s.slug === audioFrom)?.name ?? null,
     canvas: canvas.label,
@@ -870,6 +882,7 @@ function ExportInner({ slug }: { slug: string }) {
     secondaryCount,
     kinds: lookRequest.kinds,
     transitionLabel: (kind: string) => transitionLabel(kind, looksState.transitions),
+    track: track?.label,
   };
   const primaryLabel = onDesktop
     ? "Render on desktop"
@@ -1075,6 +1088,17 @@ function ExportInner({ slug }: { slug: string }) {
                 stageNumber={orderedSelection[0] ?? 0}
                 hosted={hosted}
               />
+            </Section>
+          ) : null}
+
+          {musicShown ? (
+            <Section
+              label="Music"
+              summary={groupSummary(view, "music", summaryCtx)}
+              open={openGroups.music}
+              onToggle={() => toggleGroup("music")}
+            >
+              <MusicGroup settings={view} patch={patch} music={music} busy={busy} />
             </Section>
           ) : null}
 

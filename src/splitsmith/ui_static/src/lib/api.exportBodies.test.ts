@@ -91,6 +91,7 @@ const matchPayload: Required<MatchExportRequestPayload> = {
   overlay_reload_chip: true,
   overlay_stage_bar: true,
   overlay_position: "top-right",
+  music: { track: "night-drive-0123456789ab", start_at: 12, volume_db: -3, during_stages: "silent" },
 };
 
 describe("export wrappers forward every declared field", () => {

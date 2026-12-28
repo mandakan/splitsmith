@@ -109,6 +109,9 @@ def test_a_song_is_kept_once_and_can_be_removed(home: Path) -> None:
     assert re.fullmatch(r"night-drive-[0-9a-f]{12}", track.id)
     assert track.label == "Night Drive" and track.seconds == pytest.approx(3, abs=0.1)
     assert -50 < track.lufs < -20
+    # STREAMINFO's largest block: Safari refuses one over 4096 at 48 kHz.
+    head = music.track_path(track.id).read_bytes()[:12]
+    assert head[:4] == b"fLaC" and int.from_bytes(head[10:12], "big") <= 4096
     assert _add(song, "Another name") == track, "the same bytes are the same track"
     assert music.list_tracks() == [track]
     music.remove_track(track.id)

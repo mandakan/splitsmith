@@ -185,7 +185,7 @@ function Shell({ shooters }: { shooters: ShooterListEntry[] }) {
 
 /** The option groups fold by default (spec 2026-09-15 s1); open whichever exist. */
 async function openGroups(user: ReturnType<typeof userEvent.setup>) {
-  for (const name of ["Output", "Cut", "Look"]) {
+  for (const name of ["Output", "Cut", "Look", "Music"]) {
     const btn = screen.queryByRole("button", { name: new RegExp(`^${name}$`), expanded: false });
     if (btn) await user.click(btn);
   }

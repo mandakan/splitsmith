@@ -826,6 +826,9 @@ export interface ExportPresetBody extends OverlayStyleBody {
   /** The colour grade (``lib/grades``) and its strength; absent is the Look's. */
   grade?: string;
   grade_strength?: number | null;
+  /** Your own music's level; a preset saved before it has neither. */
+  music_volume_db?: number;
+  music_during_stages?: MusicDuringStages;
   /** A preset saved before the switch has none: on. */
   breakdown?: boolean;
   account_brand?: boolean;
@@ -883,6 +886,12 @@ export interface LookInfo {
 }
 
 /** A colour grade the gallery offers (``GET /api/grades``). */
+/** One song kept on this computer (``GET /api/music``). */
+export type MusicTrack = Schema["Track"];
+/** The music a rendered match video asks for. */
+export type MusicBedPayload = Schema["MusicBed"];
+export type MusicDuringStages = MusicBedPayload["during_stages"];
+
 export interface GradeInfo {
   id: string;
   label: string;
@@ -1191,6 +1200,8 @@ export interface MatchExportRequestPayload extends OverlayStyleBody {
    *  only). Server default off, 6 s. */
   match_summary?: boolean;
   match_summary_seconds?: number;
+  /** Your own music, MP4 only; refused hosted. */
+  music?: MusicBedPayload;
 }
 
 /** Body of a single export template (issue #198). Mirrors the dialog's

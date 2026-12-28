@@ -1,6 +1,12 @@
 {
   "entries": [
     {
+      "id": "export-music",
+      "date": "2026-12-28",
+      "title": "Your own music on the match video",
+      "body": "In the desktop app, add a song under Music on the Export page when you export an MP4. It drops or goes silent from the beep to the last shot of each stage, then comes back."
+    },
+    {
       "id": "time-across-matches",
       "date": "2026-12-26",
       "title": "See where your time goes across matches",

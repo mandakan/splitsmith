@@ -449,3 +449,25 @@ describe("grade", () => {
     expect([back.grade, back.gradeStrength]).toEqual(["preset:noir", 0.4]);
   });
 });
+
+describe("music", () => {
+  it("starts at its own level and low, a body stored before it shipped is not dirty, and a choice round-trips", () => {
+    const legacy: Partial<ExportPresetBody> = { ...YOUTUBE };
+    delete legacy.music_volume_db;
+    delete legacy.music_during_stages;
+    const chosen = { ...DEFAULT_EXPORT_SETTINGS, musicVolumeDb: -4, musicDuringStages: "silent" as const };
+    const applied = applyBody(chosen, legacy as ExportPresetBody);
+    expect([applied.musicVolumeDb, applied.musicDuringStages]).toEqual([0, "low"]);
+    expect(isDirty(applied, legacy as ExportPresetBody)).toBe(false);
+    const back = applyBody(DEFAULT_EXPORT_SETTINGS, settingsToBody(chosen));
+    expect([back.musicVolumeDb, back.musicDuringStages]).toEqual([-4, "silent"]);
+    expect(isDirty(chosen, settingsToBody(DEFAULT_EXPORT_SETTINGS))).toBe(true);
+  });
+
+  it("says the track and what it does during the stages while folded", () => {
+    expect(groupSummary(DEFAULT_EXPORT_SETTINGS, "music", { secondaryCount: 0 })).toBe("None");
+    expect(groupSummary(DEFAULT_EXPORT_SETTINGS, "music", { secondaryCount: 0, track: "Night drive" })).toBe(
+      "Night drive, low during stages",
+    );
+  });
+});

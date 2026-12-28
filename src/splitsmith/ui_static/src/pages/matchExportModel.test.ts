@@ -371,6 +371,20 @@ describe("the Look on the payloads (#1246)", () => {
     expect(buildMatchExportPayload({ ...base, grade: gone }).grade).toBe(gone.choice);
   });
 
+  it("sends the music on the desk's MP4 only", () => {
+    const base = {
+      stageNumbers: [1], headPad: 1, tailPad: 1, camOptions: S.camOptions, outputFormat: "mp4" as const,
+      transitionKind: "none" as const, transitionSeconds: 1, renderOptions: S.renderOptions, youtube: false,
+      descriptionLead: "", uploadOptions: S.uploadOptions, includeOverlay: false, overlayCodec: S.overlayCodec,
+      projectName: "M", uploadTarget: "desk" as const, youtubeConnected: false,
+    };  // prettier-ignore
+    const music = { track: "night-drive-0123456789ab", start_at: 0, volume_db: 0, during_stages: "low" as const };
+    expect(buildMatchExportPayload({ ...base, music }).music).toEqual(music);
+    expect(buildMatchExportPayload(base)).not.toHaveProperty("music");
+    expect(buildMatchExportPayload({ ...base, outputFormat: "fcpxml", music })).not.toHaveProperty("music");
+    expect(buildMatchExportPayload({ ...base, uploadTarget: "desktop", music })).not.toHaveProperty("music");
+  });
+
   it("the grid carries overlay_theme with the choice and the variants only with a card on", () => {
     const base = { stageNumbers: [1], audioFrom: "a", canvas: CANVAS_CHOICES[0], outputName: "g" };
     const plain = buildCompareGridPayload({ ...base, look });
