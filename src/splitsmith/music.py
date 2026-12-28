@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Literal
 
 import soundfile as sf
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from . import fs_atomic
 from .render_timeline import TimelineEntry
@@ -74,6 +74,29 @@ class Track(BaseModel):
     lufs: float
 
 
+class MusicAnchor(BaseModel):
+    """A moment in the song and the moment in the video it falls on."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: Past the song's end is a later time through it, so the bound is the
+    #: longest video's and not the longest song's.
+    song_at: float = Field(ge=0.0, le=48 * 3600)
+    #: ``start`` is where the music's part of the video begins, ``beep`` a
+    #: stage's beep, ``time`` a place in the video.
+    to: Literal["start", "beep", "time"] = "start"
+    stage_number: int | None = None
+    video_at: float | None = Field(default=None, ge=0.0, le=24 * 3600)
+
+    @model_validator(mode="after")
+    def _names_its_moment(self) -> MusicAnchor:
+        if self.to == "beep" and self.stage_number is None:
+            raise ValueError("a beep needs its stage_number")
+        if self.to == "time" and self.video_at is None:
+            raise ValueError("a time needs its video_at")
+        return self
+
+
 class MusicBed(BaseModel):
     """The music an export asks for."""
 
@@ -84,6 +107,20 @@ class MusicBed(BaseModel):
     start_at: float = Field(default=0.0, ge=0.0, le=MAX_SECONDS)
     volume_db: float = Field(default=0.0, ge=-12.0, le=6.0)
     during_stages: Literal["low", "silent"] = "low"
+    #: Lines the song up with the video, in place of ``start_at``.
+    anchor: MusicAnchor | None = None
+
+
+@dataclass(frozen=True)
+class Placement:
+    """Where the song lies on the video: from ``start`` to ``end``, from
+    ``song_start`` seconds into the song, over again when it is shorter."""
+
+    start: float
+    end: float
+    song_start: float
+    #: What could not be lined up as asked, for the user.
+    note: str | None = None
 
 
 @dataclass(frozen=True)
@@ -160,6 +197,8 @@ def remove_track(track_id: str) -> None:
     path = track_path(track_id)
     path.unlink()
     path.with_suffix(".json").unlink(missing_ok=True)
+    for peaks in path.parent.glob(f"{track_id}.peaks-*.json"):
+        peaks.unlink(missing_ok=True)
 
 
 def add_track(source: Path, name: str, *, ffmpeg_binary: str, runner: Runner = subprocess.run) -> Track:
@@ -234,6 +273,39 @@ def music_span(timeline: Sequence[TimelineEntry]) -> tuple[float, float]:
     return (start, max(start, end))
 
 
+def place_music(timeline: Sequence[TimelineEntry], bed: MusicBed, track_seconds: float) -> Placement:
+    """The song on ``timeline``, with the anchor's two moments on each
+    other. What the anchor asks for and the video does not have falls back
+    to the start, with a note."""
+    start, end = music_span(timeline)
+    anchor = bed.anchor or MusicAnchor(song_at=bed.start_at)
+    # Past the song's end is a later time through it: a moment marked where
+    # the song had already come round leaves the music where it was.
+    song_at = anchor.song_at
+    note: str | None = None
+    at = start
+    if anchor.to == "beep":
+        beep = next(
+            (e.beep for e in timeline if e.stage_number == anchor.stage_number and e.beep is not None), None
+        )
+        if beep is None:
+            note = (
+                f"Stage {anchor.stage_number} is not in the video, so the music is lined up with the start."
+            )
+        else:
+            at = beep
+    elif anchor.to == "time" and anchor.video_at is not None:
+        at = anchor.video_at
+    #: How far into the song the music's part of the video begins.
+    into = song_at - (at - start)
+    if into < 0 and start - into >= end:
+        note = "The song would start after the video ends, so the music is lined up with the start."
+        into = song_at
+    if into < 0:
+        return Placement(start=start - into, end=end, song_start=0.0, note=note)
+    return Placement(start=start, end=end, song_start=into % track_seconds, note=note)
+
+
 def quiet_windows(timeline: Sequence[TimelineEntry]) -> tuple[tuple[float, float], ...]:
     """The stretches the music is down for: each stage from just before its
     beep to just after its last shot (its end, with no shots), joined where
@@ -261,6 +333,47 @@ def envelope(
     for start, end in quiet_windows(timeline):
         points += [(start - DUCK_RAMP_S, 1.0), (start, low), (end, low), (end + RELEASE_S, 1.0)]
     return tuple(points)
+
+
+def levels(
+    timeline: Sequence[TimelineEntry], bed: MusicBed, track: Track, placement: Placement
+) -> tuple[tuple[float, float], ...]:
+    """The gain on the song over the export's clock as (seconds, gain)
+    points, straight lines between them: its level and volume, the fades at
+    its two ends and :func:`envelope`. The mix and the page both play these,
+    so what is heard on the page is what the export does. Nothing plays
+    before the first point or after the last."""
+    start, end = placement.start, placement.end
+    length = end - start
+    if length <= 0:
+        return ()
+    full = 10 ** ((MUSIC_LUFS - track.lufs + bed.volume_db) / 20)
+    fades = (
+        (start, 0.0),
+        (start + min(FADE_IN_S, length / 2), 1.0),
+        (end - min(FADE_OUT_S, length / 2), 1.0),
+        (end, 0.0),
+    )
+    duck = envelope(timeline, bed.during_stages)
+
+    def at(points: Sequence[tuple[float, float]], t: float) -> float:
+        if not points:
+            return 1.0
+        if t <= points[0][0]:
+            return points[0][1]
+        for (t0, g0), (t1, g1) in zip(points, points[1:], strict=False):
+            if t <= t1:
+                return g1 if t1 <= t0 else g0 + (g1 - g0) * (t - t0) / (t1 - t0)
+        return points[-1][1]
+
+    times = {t for t, _ in (*fades, *duck) if start <= t <= end}
+    # Where a fade and a duck overlap the product is a curve: a point every
+    # 50 ms draws it.
+    for a, b in ((fades[0][0], fades[1][0]), (fades[2][0], fades[3][0])):
+        if any(t0 < b and t1 > a and g0 != g1 for (t0, g0), (t1, g1) in zip(duck, duck[1:], strict=False)):
+            steps = int((b - a) / 0.05)
+            times.update(a + (b - a) * i / steps for i in range(1, steps))
+    return tuple((t, full * at(fades, t) * at(duck, t)) for t in sorted(times))
 
 
 def volume_expression(points: Sequence[tuple[float, float]]) -> str:

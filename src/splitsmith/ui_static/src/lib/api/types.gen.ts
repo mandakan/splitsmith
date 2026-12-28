@@ -3487,6 +3487,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/music/{track_id}/part": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Music Part
+         * @description A stretch of the track as a WAV. The page plays the song against the
+         *     stages from decoded audio, and a whole song decoded is 100 MB.
+         */
+        get: operations["music_part_api_music__track_id__part_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/music/{track_id}/peaks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Music Peaks
+         * @description The song's waveform, for lining it up with the video.
+         */
+        get: operations["music_peaks_api_music__track_id__peaks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/scoreboard/matches/{content_type}/{match_id}": {
         parameters: {
             query?: never;
@@ -9033,6 +9074,7 @@ export interface components {
         ExportPlan: {
             /** Items */
             items: components["schemas"]["PlanItem"][];
+            music: components["schemas"]["PlanMusic"] | null;
             /** Seconds */
             seconds: number;
         };
@@ -10568,10 +10610,29 @@ export interface components {
             upload_id: string;
         };
         /**
+         * MusicAnchor
+         * @description A moment in the song and the moment in the video it falls on.
+         */
+        MusicAnchor: {
+            /** Song At */
+            song_at: number;
+            /** Stage Number */
+            stage_number?: number | null;
+            /**
+             * To
+             * @default start
+             * @enum {string}
+             */
+            to: "start" | "beep" | "time";
+            /** Video At */
+            video_at?: number | null;
+        };
+        /**
          * MusicBed
          * @description The music an export asks for.
          */
         MusicBed: {
+            anchor?: components["schemas"]["MusicAnchor"] | null;
             /**
              * During Stages
              * @default low
@@ -10666,6 +10727,25 @@ export interface components {
             stage_numbers?: number[];
         };
         /**
+         * PeaksResult
+         * @description Wire shape returned by :func:`compute_peaks` and the peaks endpoint.
+         */
+        PeaksResult: {
+            /** Bins */
+            bins: number;
+            /** Duration */
+            duration: number;
+            /** Peaks */
+            peaks: number[];
+            /** Sample Rate */
+            sample_rate: number;
+            /**
+             * Start
+             * @default 0
+             */
+            start: number;
+        };
+        /**
          * PlaceholderStagesRequest
          * @description Bootstrap request: create N placeholder stages without a scoreboard.
          */
@@ -10702,6 +10782,25 @@ export interface components {
             label: string;
             /** Stage Number */
             stage_number: number | null;
+            /** Start */
+            start: number;
+        };
+        /**
+         * PlanMusic
+         * @description The song on the video (``music.Placement``) and its level.
+         */
+        PlanMusic: {
+            /** End */
+            end: number;
+            /** Levels */
+            levels: [
+                number,
+                number
+            ][];
+            /** Note */
+            note: string | null;
+            /** Song Start */
+            song_start: number;
             /** Start */
             start: number;
         };
@@ -18138,6 +18237,71 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    music_part_api_music__track_id__part_get: {
+        parameters: {
+            query: {
+                start: number;
+                seconds: number;
+            };
+            header?: never;
+            path: {
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    music_peaks_api_music__track_id__peaks_get: {
+        parameters: {
+            query?: {
+                bins?: number;
+            };
+            header?: never;
+            path: {
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeaksResult"];
+                };
             };
             /** @description Validation Error */
             422: {

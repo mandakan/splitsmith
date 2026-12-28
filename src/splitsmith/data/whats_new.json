@@ -1,6 +1,12 @@
 {
   "entries": [
     {
+      "id": "music-line-up",
+      "date": "2026-12-28",
+      "title": "Line your music up with a beep",
+      "body": "Under Music on the Export page, see your song against the stages, play both, and drag the song so the moment you pick lands on a beep. For one shooter's MP4, in the desktop app."
+    },
+    {
       "id": "export-music",
       "date": "2026-12-28",
       "title": "Your own music on match videos",

@@ -65,6 +65,8 @@ LOCAL_ONLY_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/music"),
         ("POST", "/api/music"),
         ("GET", "/api/music/{track_id}/audio"),
+        ("GET", "/api/music/{track_id}/part"),
+        ("GET", "/api/music/{track_id}/peaks"),
         ("DELETE", "/api/music/{track_id}"),
         # Where the music lies against the video; reads the exports folder.
         ("POST", "/api/shooters/{slug}/export/plan"),

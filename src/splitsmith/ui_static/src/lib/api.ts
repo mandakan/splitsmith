@@ -891,6 +891,13 @@ export type MusicTrack = Schema["Track"];
 /** The music a rendered match video asks for. */
 export type MusicBedPayload = Schema["MusicBed"];
 export type MusicDuringStages = MusicBedPayload["during_stages"];
+/** Where everything sits in a match video before it is rendered
+ *  (``POST .../export/plan``), and the song on it. */
+export type ExportPlan = Schema["ExportPlan"];
+export type PlanItem = Schema["PlanItem"];
+export type PlanMusic = Schema["PlanMusic"];
+/** A song's waveform, over the whole song. */
+export type MusicPeaks = Pick<PeaksResult, "duration" | "peaks">;
 
 export interface GradeInfo {
   id: string;

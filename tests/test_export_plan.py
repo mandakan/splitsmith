@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from splitsmith import mp4_render
+from splitsmith import mp4_render, music
 from splitsmith.render_timeline import read_timeline
 from tests.ui._helpers import _seed_match_export_project, _stub_match_export_probe, _wait_for_job
 
@@ -110,3 +110,35 @@ def test_the_plan_refuses_what_it_cannot_place(project: tuple[Any, Path]) -> Non
     assert client.post(PLAN, json={"stage_numbers": [1]}).status_code == 400
     assert client.post(PLAN, json={"stage_numbers": [], **PLAIN}).status_code == 400
     assert client.post(PLAN, json={"stage_numbers": [3], **PLAIN}).status_code == 400
+
+
+def test_the_plan_places_the_song(
+    project: tuple[Any, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _exports = project
+    monkeypatch.setenv("SPLITSMITH_HOME", str(tmp_path / "home"))
+    track = music.Track(id="song-0123456789ab", label="Song", seconds=300, lufs=-10)
+    folder = music.tracks_dir()
+    folder.mkdir(parents=True)
+    (folder / f"{track.id}.flac").write_bytes(b"x")
+    (folder / f"{track.id}.json").write_text(track.model_dump_json(), encoding="utf-8")
+
+    def planned(anchor: dict[str, Any] | None) -> dict[str, Any]:
+        bed = {"track": track.id, **({"anchor": anchor} if anchor else {})}
+        r = client.post(PLAN, json={"stage_numbers": [1, 4], **PLAIN, "music": bed})
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    assert client.post(PLAN, json={"stage_numbers": [1], **PLAIN}).json()["music"] is None
+    plan = planned({"song_at": 48, "to": "beep", "stage_number": 4})
+    beep = plan["items"][1]["beep"]
+    placed = plan["music"]
+    assert placed["song_start"] + beep - placed["start"] == pytest.approx(48)
+    assert placed["note"] is None
+    assert placed["levels"][0] == [placed["start"], 0] and placed["levels"][-1] == [placed["end"], 0]
+    # The song is down at the beep, up between the stages.
+    assert min(g for t, g in placed["levels"] if 0 < t < plan["seconds"]) < 0.5
+    gone = planned({"song_at": 48, "to": "beep", "stage_number": 2})
+    assert "Stage 2 is not in the video" in gone["music"]["note"] and gone["music"]["song_start"] == 48
+    missing = {"stage_numbers": [1], **PLAIN, "music": {"track": "gone-0123456789ab"}}
+    assert client.post(PLAN, json=missing).status_code == 400
