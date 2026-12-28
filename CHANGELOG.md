@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.94.0](https://github.com/mandakan/splitsmith/compare/v0.93.1...v0.94.0) (2026-12-28)
+
+
+### Features
+
+* **export:** put your own music on the match video ([#1823](https://github.com/mandakan/splitsmith/issues/1823)) ([52c878a](https://github.com/mandakan/splitsmith/commit/52c878a919f81f72958f4a22d864d536b1dd792c))
+* **export:** your own music on a compare grid ([#1824](https://github.com/mandakan/splitsmith/issues/1824)) ([bf55fd8](https://github.com/mandakan/splitsmith/commit/bf55fd8d90169f95fa8e21665250628010427acc))
+* mix your own music into a rendered match video ([#1822](https://github.com/mandakan/splitsmith/issues/1822)) ([e2efee7](https://github.com/mandakan/splitsmith/commit/e2efee791525e8137c3dda4a2958c81596580ef7))
+
+
+### Documentation
+
+* design for music on an export ([#1820](https://github.com/mandakan/splitsmith/issues/1820)) ([2bb5ea6](https://github.com/mandakan/splitsmith/commit/2bb5ea6165e9966b58f423b42324c2223c40d387))
+
 ## [0.93.1](https://github.com/mandakan/splitsmith/compare/v0.93.0...v0.93.1) (2026-12-26)
 
 
