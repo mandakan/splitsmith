@@ -180,6 +180,8 @@ export function summaryLines(args: {
   canvas: string | null;
   /** Selected bundle stages going out without splits (``ExportStageRow.bare``). */
   bare?: number;
+  /** The chosen track's name; null is no music, unset hides the line. */
+  music?: string | null;
   /** "Use Breakdown"; a line only when off. */
   breakdown?: boolean;
 }): SummaryLine[] {
@@ -214,6 +216,9 @@ export function summaryLines(args: {
     args.overlay ? { label: "Overlay", value: args.overlayStyle ?? "on" } : { label: "Overlay", value: "off", dim: true },
   );
   if (args.cams !== null) lines.push({ label: "Cameras", value: args.cams });
+  if (args.music !== undefined) {
+    lines.push(args.music === null ? { label: "Music", value: "off", dim: true } : { label: "Music", value: args.music });
+  }
   if (args.youtube !== null) {
     lines.push(args.youtube ? { label: "YouTube", value: "preset + sidecar" } : { label: "YouTube", value: "off", dim: true });
   }

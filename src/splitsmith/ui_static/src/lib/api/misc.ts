@@ -17,6 +17,7 @@ import type {
   FontInfo,
   FsListing,
   GradeInfo,
+  MusicTrack,
   HostedSyncSettings,
   Job,
   LookInfo,
@@ -210,6 +211,14 @@ export const miscApi = {
     form.append("file", file, file.name);
     return request<GradeInfo>("/api/grades", { method: "POST", body: form });
   },
+  /** Your own songs, kept on this computer (desktop only). */
+  listMusic: () => request<{ tracks: MusicTrack[] }>("/api/music"),
+  uploadMusic: (file: File) => {
+    const form = new FormData();
+    form.append("file", file, file.name);
+    return request<MusicTrack>("/api/music", { method: "POST", body: form });
+  },
+  deleteMusic: (id: string) => request<void>(`/api/music/${encodeURIComponent(id)}`, { method: "DELETE" }),
   /** The installed Looks with their slots, variants and previews (#1246). */
   listLooks: () =>
     request<{ looks: LookInfo[]; transitions?: TransitionFamilyInfo[]; fonts?: FontInfo[] }>("/api/looks"),

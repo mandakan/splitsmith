@@ -9147,6 +9147,17 @@ export interface components {
              */
             mode: "single" | "trims" | "compare" | "reel";
             /**
+             * Music During Stages
+             * @default low
+             * @enum {string}
+             */
+            music_during_stages: "low" | "silent";
+            /**
+             * Music Volume Db
+             * @default 0
+             */
+            music_volume_db: number;
+            /**
              * Output Format
              * @default fcpxml
              * @enum {string}

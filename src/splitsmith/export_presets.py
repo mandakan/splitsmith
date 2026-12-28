@@ -127,6 +127,10 @@ class ExportPresetBody(OverlayStyleFields, BaseModel):
     #: or ``user:<file>``; and its strength, ``None`` for the grade's own.
     grade: str = "look"
     grade_strength: float | None = None
+    #: The user's own music on a rendered MP4 (``music.MusicBed``): its level,
+    #: and what it does during the stages. The track is the match's own.
+    music_volume_db: float = 0.0
+    music_during_stages: Literal["low", "silent"] = "low"
     #: "Use Breakdown": the stages' confirmed regions in the export (on unless off).
     breakdown: bool = True
     #: Your account's brand on the cards (on unless turned off).

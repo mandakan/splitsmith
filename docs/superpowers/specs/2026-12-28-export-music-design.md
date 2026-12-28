@@ -165,7 +165,8 @@ the grid from A6). Folded summary: "Night drive, low during stages", or
 | During stages | Low, Silent | Drops from the beep to the last shot, then comes back. |
 
 Rows after Track show only with a track chosen. Listen plays the song from
-the start point in the page; it does not play the mix. Copy goes through
+the start point in the page; it does not play the mix. Tracks are kept in
+blocks of 4096 samples: Safari cannot decode ffmpeg's own 4608. Copy goes through
 `conventions/copy.md`.
 
 ## A6. The grid

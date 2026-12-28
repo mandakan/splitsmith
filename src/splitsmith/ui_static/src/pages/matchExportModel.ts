@@ -11,6 +11,7 @@ import type {
   CompareGridResult,
   GridFreeCell,
   MatchExportRequestPayload,
+  MusicBedPayload,
   OverlayCodec,
 } from "@/lib/api";
 import { DEFAULT_LOOK, nonDefault, type LookChoice } from "@/lib/looks";
@@ -223,6 +224,9 @@ export interface MatchExportPayloadInput {
   grade?: GradeChoice;
   /** The Grade row's tiles, so a choice it no longer lists sends the default. */
   gradeTiles?: readonly GradeTile[];
+  /** Your own music (``lib/music.musicBed``): sent on the desk's MP4 only.
+   *  The track is a file on this computer, so a desktop request has none. */
+  music?: MusicBedPayload;
 }
 
 /** The single-shooter match-export request body, for either the desk
@@ -268,5 +272,6 @@ export function buildMatchExportPayload(input: MatchExportPayloadInput): MatchEx
     project_name: input.projectName,
     ...(input.useBreakdown === false ? { breakdown: false } : {}),
     ...gradeFields(input.grade, outputFormat, input.gradeTiles),
+    ...(input.music && renderedMp4 && !desktop ? { music: input.music } : {}),
   };
 }

@@ -9,7 +9,7 @@
  * drops them; ``isDirty`` therefore ignores them.
  */
 import { DEFAULT_GRADE } from "./grades";
-import type { ExportPresetBody, GridFreeCell, OverlayCodec } from "@/lib/api";
+import type { ExportPresetBody, GridFreeCell, MusicDuringStages, OverlayCodec } from "@/lib/api";
 import { DEFAULT_CAM_OPTIONS, fromPipLayout, type CamOptions } from "@/lib/camOptions";
 import type { ExportMode } from "@/lib/exportPlan";
 import { DEFAULT_LOGO_SPOTS, normalizeSpots } from "@/lib/logoPlan";
@@ -135,6 +135,11 @@ export interface ExportSettings {
   /** Which of the Look's HUD styles draws the overlay, and its toggles
    *  (``lib/overlayStyle``); one shooter's overlay only. */
   overlayStyle: OverlayStyle;
+  /** Your own music (``lib/music``): its volume against the default level,
+   *  and what it does from the beep to the last shot. The track is the
+   *  match's own and never stored. */
+  musicVolumeDb: number;
+  musicDuringStages: MusicDuringStages;
   gridOverlay: boolean;
   gridHoldSeconds: number;
   gridFreeCell: GridFreeCell;
@@ -166,6 +171,8 @@ export const DEFAULT_EXPORT_SETTINGS: ExportSettings = {
   grade: DEFAULT_GRADE,
   gradeStrength: null,
   overlayStyle: DEFAULT_OVERLAY_STYLE,
+  musicVolumeDb: 0,
+  musicDuringStages: "low",
   gridOverlay: false,
   gridHoldSeconds: 0,
   gridFreeCell: "blank",
@@ -223,6 +230,8 @@ export function settingsToBody(s: ExportSettings): ExportPresetBody {
     overlay: s.includeOverlay,
     breakdown: s.useBreakdown,
     ...overlayStyleBody(s.overlayStyle),
+    music_volume_db: s.musicVolumeDb,
+    music_during_stages: s.musicDuringStages,
     grid_overlay: s.gridOverlay,
     grid_hold_seconds: finite(s.gridHoldSeconds, 0),
     grid_free_cell: s.gridFreeCell,
@@ -285,6 +294,8 @@ export function applyBody(s: ExportSettings, body: ExportPresetBody): ExportSett
     grade: body.grade ?? DEFAULT_GRADE,
     gradeStrength: body.grade_strength ?? null,
     overlayStyle: styleFromBody(body),
+    musicVolumeDb: finite(body.music_volume_db, 0),
+    musicDuringStages: body.music_during_stages ?? "low",
     gridOverlay: body.grid_overlay,
     gridHoldSeconds: finite(body.grid_hold_seconds, 0),
     gridFreeCell: body.grid_free_cell ?? "blank",
@@ -312,6 +323,9 @@ function comparable(key: keyof ExportPresetBody, value: unknown): unknown {
   // A body stored before grades existed means the Look's own, at its strength.
   if (key === "grade") return value ?? DEFAULT_GRADE;
   if (key === "grade_strength") return value ?? null;
+  // And one from before music, the levels music starts at.
+  if (key === "music_volume_db") return value ?? 0;
+  if (key === "music_during_stages") return value ?? "low";
   if (key !== "logo_spots") return value;
   return normalizeSpots((value as unknown[] | undefined) ?? DEFAULT_LOGO_SPOTS).join(",");
 }
@@ -320,7 +334,7 @@ export function isDirty(s: ExportSettings, body: ExportPresetBody): boolean {
   return !bodiesEqual(settingsToBody(s), body);
 }
 
-export type SettingsGroup = "output" | "cut" | "look";
+export type SettingsGroup = "output" | "cut" | "look" | "music";
 
 export interface SummaryContext {
   /** Synced secondary cameras on the selection (the cams line shows only with some). */
@@ -329,6 +343,8 @@ export interface SummaryContext {
   kinds?: readonly string[];
   /** What the page calls a kind ("Wind up"); unset, the kind itself. */
   transitionLabel?: (kind: string) => string;
+  /** The chosen track's name; absent is no music. */
+  track?: string;
 }
 
 const CODEC_LABELS: Record<OverlayCodec, string> = {
@@ -375,6 +391,8 @@ export function groupSummary(s: ExportSettings, group: SettingsGroup, ctx: Summa
       }
       return parts.length > 0 ? parts.join(" · ") : "No cards";
     }
+    case "music":
+      return ctx.track ? `${ctx.track}, ${s.musicDuringStages} during stages` : "None";
   }
 }
 

@@ -189,7 +189,8 @@ def add_track(source: Path, name: str, *, ffmpeg_binary: str, runner: Runner = s
                 [ffmpeg_binary, "-hide_banner", "-nostats", "-y", "-protocol_whitelist", "file",
                  "-i", str(source), "-map", "0:a:0", "-vn", "-map_metadata", "-1",
                  "-t", str(MAX_SECONDS + 1), "-ar", "48000", "-ac", "2", "-sample_fmt", "s16",
-                 str(partial)],
+                 # Safari cannot play ffmpeg's own block size at 48 kHz (4608).
+                 "-frame_size", "4096", str(partial)],
                 check=True, capture_output=True, text=True, encoding="utf-8", errors="replace",
             )  # fmt: skip
             seconds = float(sf.info(str(partial)).duration)

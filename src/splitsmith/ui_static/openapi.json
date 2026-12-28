@@ -4345,6 +4345,20 @@
       "title": "Mode",
       "type": "string"
      },
+     "music_during_stages": {
+      "default": "low",
+      "enum": [
+       "low",
+       "silent"
+      ],
+      "title": "Music During Stages",
+      "type": "string"
+     },
+     "music_volume_db": {
+      "default": 0.0,
+      "title": "Music Volume Db",
+      "type": "number"
+     },
      "output_format": {
       "default": "fcpxml",
       "enum": [

@@ -28,6 +28,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
       exportCompareGrid: vi.fn(),
       pollJob: vi.fn(),
       revealFile: vi.fn(),
+      listMusic: vi.fn().mockResolvedValue({ tracks: [] }),
     },
   };
 });
@@ -181,7 +182,7 @@ function Shell({ shooters }: { shooters: ShooterListEntry[] }) {
 
 /** The option groups fold by default (spec 2026-09-15 s1); open whichever exist. */
 async function openGroups(user: ReturnType<typeof userEvent.setup>) {
-  for (const name of ["Output", "Cut", "Look"]) {
+  for (const name of ["Output", "Cut", "Look", "Music"]) {
     const btn = screen.queryByRole("button", { name: new RegExp(`^${name}$`), expanded: false });
     if (btn) await user.click(btn);
   }
@@ -391,5 +392,50 @@ describe("Export rendered-video rows", () => {
   it("no Breakdown switch where no selected stage has a confirmed region", async () => {
     await renderPage();
     expect(screen.queryByRole("checkbox", { name: "Use Breakdown" })).toBeNull();
+  });
+});
+
+describe("Export music", () => {
+  const SONG = { id: "night-drive-0123456789ab", label: "Night drive", seconds: 192, lufs: -9 };
+  const KEY = "splitsmith.export.music.m1.mathias";
+
+  beforeEach(() => {
+    window.localStorage.setItem(KEY, JSON.stringify({ track: SONG.id, startAt: 12 }));
+  });
+  afterEach(() => {
+    window.localStorage.removeItem(KEY);
+    vi.mocked(api.listMusic).mockResolvedValue({ tracks: [] });
+  });
+
+  async function exportOnce(user: ReturnType<typeof userEvent.setup>) {
+    await waitFor(() => expect(screen.getByRole("button", { name: /export bundle/i })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: /export bundle/i }));
+    await waitFor(() => expect(api.exportMatch).toHaveBeenCalledTimes(1));
+    return vi.mocked(api.exportMatch).mock.calls[0][1];
+  }
+
+  it("sends the match's remembered song with the MP4, and only then", async () => {
+    vi.mocked(api.listMusic).mockResolvedValue({ tracks: [SONG] });
+    const { user } = await renderPage();
+    expect(screen.queryByRole("button", { name: "Music" })).toBeNull();
+    await user.selectOptions(screen.getByLabelText("Timeline format"), "mp4");
+    await openGroups(user);
+    expect(screen.getByLabelText("Start in song")).toHaveValue("0:12");
+    await user.click(choice("During stages", "Silent"));
+    expect((await exportOnce(user)).music).toEqual({
+      track: SONG.id,
+      start_at: 12,
+      volume_db: 0,
+      during_stages: "silent",
+    });
+  });
+
+  it("a song removed since reads as None and is not asked for", async () => {
+    const { user } = await renderPage();
+    await user.selectOptions(screen.getByLabelText("Timeline format"), "mp4");
+    await openGroups(user);
+    expect(screen.getByRole("combobox", { name: "Track" })).toHaveValue("");
+    expect(screen.queryByLabelText("Start in song")).toBeNull();
+    expect(await exportOnce(user)).not.toHaveProperty("music");
   });
 });
