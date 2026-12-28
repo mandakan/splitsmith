@@ -111,9 +111,8 @@ returns (time, gain) points:
 These are constants in one place, to be tuned by ear before A ships.
 
 ffmpeg draws it as `volume='<piecewise linear>':eval=frame` after
-`asetnsamples=n=256`, written as a balanced tree of `if`s. The filter graph
-goes in through a script file: ten stages is about 2 100 characters, and
-Windows limits a command line.
+`asetnsamples=n=256`, written as a balanced tree of `if`s. It stays on the
+command line: 40 stages is under 12 000 characters and Windows takes 32 000.
 
 ## A4. The mix and its level
 
@@ -135,7 +134,10 @@ gaps for cards, Broadcast's theme as the music):
 Shots already sit at full scale, so a linear gain has no room, and dynamic
 `loudnorm` rides the level up and down between shots. Instead: measure, one
 fixed gain aimed at -14 LUFS (at most +12 dB), then `alimiter` at -1.5 dB at
-192 kHz. It lands near -16 on this material, and that is the honest target.
+192 kHz. It lands between -14 and -16 depending on how hard the shots hit the
+limiter (-14.1 on the four stages of the listening samples, peak -1.2 dBTP
+after AAC). The level is measured with the user's volume left out: measured
+in, turning the music down raised everything again and undid half of it.
 
 Only an export with music is levelled. One without is byte for byte what it
 was. The envelope was checked on a tone: -4.7 dB half way down, -14.0 at the

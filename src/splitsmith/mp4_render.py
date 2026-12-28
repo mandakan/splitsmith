@@ -1063,10 +1063,14 @@ def _timeline_entry(item: SpineItem, *, at: float, sounds: tuple[dict[str, Any],
     stage_index: int | None = None
     beep: float | None = None
     overlay: bool | None = None
+    action_end: float | None = None
     if isinstance(item, _StageItem):
         stage_index = item.index
         overlay = item.plan.stage.overlay is not None
         beep = start + item.plan.stage.beep_offset_seconds - item.plan.head_trim_seconds
+        if item.plan.stage.markers:
+            last = max(m.time_seconds for m in item.plan.stage.markers)
+            action_end = min(end, start + last - item.plan.head_trim_seconds)
     elif isinstance(item, _SummaryItem):
         stage_index = item.stage_index
     elif isinstance(item, _StillItem) and item.kind == "slate":
@@ -1080,6 +1084,7 @@ def _timeline_entry(item: SpineItem, *, at: float, sounds: tuple[dict[str, Any],
         beep=beep,
         cues=sounds,
         overlay=overlay,
+        action_end=action_end,
     )
 
 

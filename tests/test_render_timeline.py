@@ -87,6 +87,7 @@ def test_the_sidecar_is_plain_json_beside_the_video(tmp_path: Path) -> None:
         "beep": 3.0,
         "cues": [],
         "overlay": False,
+        "action_end": 4.3,
     }
 
 
@@ -154,3 +155,21 @@ def test_a_stage_entry_says_whether_it_carried_a_hud(tmp_path: Path) -> None:
     )
     result = _render(tmp_path, comp, name="m", runner=_writes_output([]))
     assert [(e.name, e.overlay) for e in result.timeline] == [("stage_000", True), ("stage_001", False)]
+
+
+def test_a_stages_last_shot_is_on_the_videos_clock(tmp_path: Path) -> None:
+    """The music comes back after it (``music.envelope``). It is counted from
+    the beep like everything else, across a transition's cut, and a stage with
+    no shots has none."""
+    from dataclasses import replace
+
+    comp = _transitioned_composition(tmp_path)
+    first, second = comp.stages
+    at = first.beep_offset_seconds
+    marks = tuple(composition.Marker(time_seconds=at + s, shot=MagicMock()) for s in (6.5, 1.2))
+    comp = replace(comp, stages=(replace(first, markers=()), replace(second, markers=marks)))
+    result = _render(tmp_path, comp, name="m", runner=_writes_output([]))
+    a, _fade, b = result.timeline
+    assert a.action_end is None
+    assert b.beep is not None and b.action_end == pytest.approx(b.beep + 6.5)
+    assert read_timeline(timeline_path(tmp_path / "m.mp4")) == result.timeline

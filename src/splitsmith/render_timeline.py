@@ -39,6 +39,9 @@ class TimelineEntry:
     #: A stage only: whether its segment carried the HUD overlay, so a
     #: pass after the export can say a stage went out without it.
     overlay: bool | None = None
+    #: A stage only: its last shot, on the same clock as ``beep``; ``None``
+    #: for a stage with no shots.
+    action_end: float | None = None
 
 
 def timeline_path(video: Path) -> Path:

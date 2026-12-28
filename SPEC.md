@@ -191,6 +191,11 @@ Tuning notes:
 - `summary_card.py`: the per-stage `<base>_summary.png` + held ProRes `<base>_summary.mov` beside the overlay MOV, for FCP editors -- the alpha overlay cannot extend the trim or blur the footage, so the result screen is a separate clip.
 - Degradation policy, everywhere: no usable Chromium skips a card (a card is its text) but keeps a summary's blurred freeze without text; a render never fails because of a card. A missing head frame composes on the theme's surface colour.
 
+**`music.py`** -- The user's own music on a rendered match video (spec 2026-12-28).
+- Tracks are files on this computer: `<user_config_dir>/music/<slug>-<12hex>.flac` plus a `.json` with label, length and loudness. Desktop only (`ui/music_api.py`, every route in `LOCAL_ONLY_ROUTES`); hosted keeps no copy of anybody's music.
+- `envelope` is pure: the level over the export's clock from each stage's beep and last shot (`TimelineEntry.beep` / `action_end`), down before the beep and back after the last shot.
+- `audio_dress.mix_music_in_place` mixes it in the pass after the render, with the Look's sounds, and sets the level: one measured gain and an oversampled limiter. An export without music is untouched by all of it. A mix that fails keeps the render, says so, and holds back the YouTube upload (`MatchExportResult.music_left_out`).
+
 **`audio.py`** - Audio extraction and caching for multi-stage clips.
 - `ensure_video_audio(...)`: Extract a stage's audio at 48 kHz mono; keyed per-stage per-video so reassignments don't reuse stale caches.
 - `take_audio_path(...)` and `ensure_take_audio(...)`: Extract a whole-take audio at 8 kHz mono (lightweight); keyed by blake2s(storage_path) so it cannot collide with per-stage 48 kHz WAVs. Reuses the same extract/cache/storage-push pattern as per-stage audio.
