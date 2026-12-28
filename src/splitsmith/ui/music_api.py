@@ -62,3 +62,6 @@ def delete_music(track_id: str) -> None:
         music.remove_track(track_id)
     except music.MusicError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from None
+    except PermissionError:
+        # Windows, while an export or the page has it open.
+        raise HTTPException(status_code=409, detail="The track is in use. Try again shortly.") from None

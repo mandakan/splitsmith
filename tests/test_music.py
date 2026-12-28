@@ -142,6 +142,18 @@ def test_a_playlist_opens_no_other_file(home: Path) -> None:
         _add(listed)
 
 
+@pytest.mark.integration
+@needs_ffmpeg
+def test_the_same_song_added_twice_at_once_is_one_track(home: Path) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    song = _tone(home / "song.wav", 60)
+    with ThreadPoolExecutor(4) as pool:
+        added = list(pool.map(lambda _: _add(song), range(4)))
+    assert music.list_tracks() == [added[0]] and all(t == added[0] for t in added)
+    assert len(list(music.tracks_dir().iterdir())) == 2, "no partial left behind"
+
+
 @pytest.mark.parametrize("bad", ["../../etc/passwd", "x", "a-0123456789ab.flac", "a-0123456789ab\n"])
 def test_an_id_that_is_no_track_names_nothing(home: Path, bad: str) -> None:
     with pytest.raises(music.MusicError):
@@ -272,3 +284,20 @@ def test_the_looks_sounds_play_in_the_same_pass_and_its_music_gives_way(home: Pa
     assert result.notes == ()
     assert _pcm(export, 1000)[15] > -40
     assert _pcm(export, 2000)[30] < -60
+
+
+@pytest.mark.integration
+@needs_ffmpeg
+def test_a_look_sound_that_is_no_sound_never_costs_the_music(home: Path) -> None:
+    import json
+
+    look = home / "broken"
+    (look / "sounds").mkdir(parents=True)
+    (look / "sounds" / "bad.wav").write_text("not audio", encoding="utf-8")
+    cues = [{"on": "title_page", "play": "bad.wav"}]
+    (look / "look.json").write_text(json.dumps({"sounds": {"cues": cues}}), encoding="utf-8")
+    track = _add(_tone(home / "song.wav", 30))
+    export = _export(home)
+    result = mix_music_in_place(export, MusicBed(track=track.id), look_root=look)
+    assert result.notes == ("Look sounds left out: one of them could not be read",)
+    assert _pcm(export, 440)[60] > -40

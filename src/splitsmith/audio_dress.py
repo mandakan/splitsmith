@@ -444,6 +444,35 @@ def _level_filters(measured: music.Loudness) -> str:
     )
 
 
+def _mix_music(
+    export: Path,
+    placed: Sequence[Placed],
+    timeline: Sequence[TimelineEntry],
+    bed: music.MusicBed,
+    output_path: Path,
+    run: Callable[[Sequence[str]], subprocess.CompletedProcess],
+    ffmpeg_binary: str,
+    audio_bitrate: str,
+) -> None:
+    """Measure the mix, then write it at its level."""
+    # The volume is left out of the measuring: measured in, turning the music
+    # down would raise everything again and undo half of what was asked.
+    inputs, level = _music_graph(export, placed, timeline, bed.model_copy(update={"volume_db": 0.0}))
+    # Only the audio is mapped, so no picture is decoded for it.
+    heard = run(music.ebur128_command(inputs, ";".join(level), ffmpeg_binary=ffmpeg_binary, label="[mix]"))
+    measured = music.parse_ebur128(heard.stderr or "")
+    inputs, parts = _music_graph(export, placed, timeline, bed)
+    run(
+        _encode_command(
+            inputs,
+            [*parts, f"[mix]{_level_filters(measured)}[aout]"],
+            output_path=output_path,
+            ffmpeg_binary=ffmpeg_binary,
+            audio_bitrate=audio_bitrate,
+        )
+    )
+
+
 def mix_music_in_place(
     export: Path,
     bed: music.MusicBed,
@@ -476,24 +505,15 @@ def mix_music_in_place(
                 placed = tuple(p for p in found if not p.loop)
             except DressError as exc:
                 notes = (f"Look sounds left out: {exc}",)
-        inputs, parts = _music_graph(export, placed, timeline, bed)
-        # No picture is decoded for the measuring: only the audio is mapped.
-        # And the volume is left out of it: measured in, turning the music down
-        # would raise everything again and undo half of what was asked.
-        _, level = _music_graph(export, placed, timeline, bed.model_copy(update={"volume_db": 0.0}))
-        heard = run(
-            music.ebur128_command(inputs, ";".join(level), ffmpeg_binary=ffmpeg_binary, label="[mix]")
-        )
-        measured = music.parse_ebur128(heard.stderr or "")
-        run(
-            _encode_command(
-                inputs,
-                [*parts, f"[mix]{_level_filters(measured)}[aout]"],
-                output_path=mixed,
-                ffmpeg_binary=ffmpeg_binary,
-                audio_bitrate=audio_bitrate,
-            )
-        )
+        try:
+            _mix_music(export, placed, timeline, bed, mixed, run, ffmpeg_binary, audio_bitrate)
+        except subprocess.CalledProcessError:
+            if not placed:
+                raise
+            # A sound of the Look's that ffmpeg cannot read costs the Look's
+            # sounds, never the user's music.
+            _mix_music(export, (), timeline, bed, mixed, run, ffmpeg_binary, audio_bitrate)
+            notes = (*notes, "Look sounds left out: one of them could not be read")
         fs_atomic.replace(mixed, export)
     except subprocess.CalledProcessError as exc:
         tail = (exc.stderr or "").strip().splitlines()[-3:]

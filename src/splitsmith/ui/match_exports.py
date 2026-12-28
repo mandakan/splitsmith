@@ -1032,6 +1032,10 @@ def export_match(
                     logger.warning("mixing music into %s failed: %s", output_path.name, exc)
                     anomalies.append(f"Music left out: {exc}")
                     music_left_out = True
+                except Exception as exc:  # noqa: BLE001 -- the render stands; say what failed
+                    logger.exception("mixing music into %s failed", output_path.name)
+                    anomalies.append(f"Music left out: {type(exc).__name__}: {exc}")
+                    music_left_out = True
             if request.look_sounds and (request.music is None or music_left_out):
                 anomalies.extend(
                     _mix_look_sounds(output_path, request.overlay_theme, youtube_preset=youtube_preset_active)

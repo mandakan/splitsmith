@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import re
 import subprocess
+import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -30,6 +31,8 @@ from .user_config import user_config_dir
 #: The largest file read as a track, and the longest music kept from one.
 MAX_BYTES = 300 * 1024 * 1024
 MAX_SECONDS = 30 * 60
+#: The meter needs 0.4 s to hear anything; shorter is no song.
+MIN_SECONDS = 1.0
 TRACK_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}-[0-9a-f]{12}$")
 #: Below this a file holds nothing to hear (``ebur128`` reads silence as -70).
 SILENT_LUFS = -60.0
@@ -67,7 +70,7 @@ class Track(BaseModel):
 
     id: str
     label: str
-    seconds: float
+    seconds: float = Field(gt=0)
     lufs: float
 
 
@@ -174,7 +177,10 @@ def add_track(source: Path, name: str, *, ffmpeg_binary: str, runner: Runner = s
         if known.id.endswith(digest):
             return known
     track_id = f"{_slug(name)}-{digest}"
-    partial = folder / f".{track_id}.partial.flac"
+    # A name of its own: the same song added twice at once is two writers.
+    token = uuid.uuid4().hex
+    partial = folder / f".{token}.partial.flac"
+    meta_partial = folder / f".{token}.partial.json"
     try:
         try:
             # The upload is a file and may only read as one: a playlist
@@ -189,6 +195,8 @@ def add_track(source: Path, name: str, *, ffmpeg_binary: str, runner: Runner = s
             seconds = float(sf.info(str(partial)).duration)
         except (subprocess.CalledProcessError, sf.LibsndfileError) as exc:
             raise MusicError("That file could not be read as music.") from exc
+        if seconds < MIN_SECONDS:
+            raise MusicError("The track is too short.")
         if seconds > MAX_SECONDS:
             raise MusicError(f"The track is longer than {MAX_SECONDS // 60} minutes.")
         try:
@@ -199,7 +207,6 @@ def add_track(source: Path, name: str, *, ffmpeg_binary: str, runner: Runner = s
             raise MusicError("That file is silent.")
         track = Track(id=track_id, label=name.strip()[:80] or "Track", seconds=seconds, lufs=loud.lufs)
         meta = folder / f"{track_id}.json"
-        meta_partial = folder / f".{track_id}.partial.json"
         meta_partial.write_text(track.model_dump_json(indent=2) + "\n", encoding="utf-8")
         # The audio last: a track is there once its .flac is.
         fs_atomic.replace(meta_partial, meta)
@@ -207,6 +214,7 @@ def add_track(source: Path, name: str, *, ffmpeg_binary: str, runner: Runner = s
         return track
     finally:
         partial.unlink(missing_ok=True)
+        meta_partial.unlink(missing_ok=True)
 
 
 def measure_file(path: Path, *, ffmpeg_binary: str, runner: Runner = subprocess.run) -> Loudness:

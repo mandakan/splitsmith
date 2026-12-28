@@ -150,15 +150,18 @@ def test_an_export_mixes_the_chosen_track_then_uploads(home: Path, monkeypatch: 
     assert beds == [music.MusicBed(**asked)] and len(queued) == 1
 
 
+@pytest.mark.parametrize("error", [DressError("ffmpeg failed: no room"), ZeroDivisionError("oops")])
 def test_a_video_that_lost_its_music_is_kept_and_never_uploaded(
-    home: Path, monkeypatch: pytest.MonkeyPatch
+    home: Path, monkeypatch: pytest.MonkeyPatch, error: Exception
 ) -> None:
     track = _kept(home)
 
     def boom(*args: Any, **kwargs: Any) -> None:
-        raise DressError("ffmpeg failed: no room")
+        raise error
 
     job, queued = _export(home, monkeypatch, boom, music={"track": track.id})
     assert job["status"] == "succeeded", job
-    assert "Music left out: ffmpeg failed: no room" in job["result"]["anomalies"]
+    said = job["result"]["anomalies"]
+    assert any(a.startswith("Music left out: ") and str(error) in a for a in said)
+    assert "Not uploaded to YouTube, because the music is missing." in said
     assert queued == []
