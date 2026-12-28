@@ -18,7 +18,7 @@ import logging
 import os
 import subprocess
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Literal
@@ -585,40 +585,45 @@ def _write_thumbnail_card(comp: composition.Composition, request: MatchExportReq
     return ""
 
 
-def export_match(
+@dataclass(frozen=True)
+class BuiltComposition:
+    """What :func:`build_composition` made of a request."""
+
+    composition: composition.Composition
+    stages: tuple[fcpxml_gen.StageComposition, ...]
+    #: The output carries chapter markers of its own.
+    embed_chapter_markers: bool
+    anomalies: list[str]
+
+
+def build_composition(
     *,
     stages: list[MatchStageInput],
     request: MatchExportRequestData,
-    exports_dir: Path,
-    config: OutputConfig,
     probe: object | None = None,
-    segment_cache: SegmentCache | None = None,
-    progress: mp4_render.RenderProgress | None = None,
-) -> MatchExportResult:
-    """Build a stitched FCPXML from N stages' existing trims.
-
-    Probes each trim (and each enabled secondary / overlay), loads the audit
-    JSON for shots, then calls :func:`fcpxml_gen.generate_match_fcpxml`.
-    Returns the output path + stage count + total timeline duration so the
-    caller (HTTP endpoint or CLI) can confirm what was written.
-
-    ``probe`` defaults to :func:`fcpxml_gen.probe_video` resolved at call
-    time so monkeypatching the module attribute (the standard pattern for
-    avoiding ffprobe in tests) works. Pass an explicit callable to override.
-
-    ``segment_cache`` and ``progress`` reach the MP4 renderer only
-    (:func:`render_segment_cache` builds the shipped cache); the XML
-    renderers encode nothing.
-    """
+    planned: Mapping[Path, fcpxml_gen.VideoMetadata] | None = None,
+) -> BuiltComposition:
+    """The composition a request asks for, and what had to be left out of
+    it. Writes nothing: :func:`export_match` renders it, and the export plan
+    (``ui.export_plan``) reads where everything sits. ``planned`` stands in
+    for trims that are not cut yet; the export passes none, so a missing
+    trim is an error there."""
     if probe is None:
         probe = fcpxml_gen.probe_video
     if not stages:
         raise MatchExportError("at least one stage required")
+    standing_in = planned or {}
+
+    def there(path: Path) -> bool:
+        return path in standing_in or path.exists()
+
+    def read(path: Path) -> fcpxml_gen.VideoMetadata:
+        return standing_in[path] if path in standing_in else probe(path)  # type: ignore[operator]
 
     compositions: list[fcpxml_gen.StageComposition] = []
     anomalies: list[str] = []
     for stage_input in stages:
-        if not stage_input.trimmed_path.exists():
+        if not there(stage_input.trimmed_path):
             raise MatchExportError(
                 f"stage {stage_input.stage_number}: lossless trim missing at "
                 f"{stage_input.trimmed_path} -- run the per-stage export first"
@@ -660,7 +665,7 @@ def export_match(
             )
 
         try:
-            primary_meta = probe(stage_input.trimmed_path)  # type: ignore[operator]
+            primary_meta = read(stage_input.trimmed_path)
         except fcpxml_gen.FFprobeError as exc:
             raise MatchExportError(
                 f"stage {stage_input.stage_number}: ffprobe failed on {stage_input.trimmed_path}: {exc}"
@@ -671,7 +676,7 @@ def export_match(
         main, inset, others = choose_stage_cameras(
             stage_cameras(stage_input), request.main_camera, request.inset_camera
         )
-        if main.role != "primary" and not main.path.exists():
+        if main.role != "primary" and not there(main.path):
             anomalies.append(
                 f"stage {stage_input.stage_number}: {main.note_name} trim missing at {main.path} -- "
                 "the primary is the picture instead"
@@ -682,7 +687,7 @@ def export_match(
         main_meta = primary_meta
         if main.role != "primary":
             try:
-                main_meta = probe(main.path)  # type: ignore[operator]
+                main_meta = read(main.path)
             except fcpxml_gen.FFprobeError as exc:
                 anomalies.append(
                     f"stage {stage_input.stage_number}: {main.note_name} unreadable ({exc}) -- "
@@ -700,13 +705,13 @@ def export_match(
         if request.include_secondaries and request.output_format != "mp4":
             carried += [(cam, False) for cam in others]
         for cam, shown in carried:
-            if not cam.path.exists():
+            if not there(cam.path):
                 anomalies.append(
                     f"stage {stage_input.stage_number}: {cam.note_name} trim missing at {cam.path} -- dropped"
                 )
                 continue
             try:
-                cam_meta = probe(cam.path)  # type: ignore[operator]
+                cam_meta = read(cam.path)
             except fcpxml_gen.FFprobeError as exc:
                 anomalies.append(f"stage {stage_input.stage_number}: {cam.note_name} dropped: {exc}")
                 continue
@@ -773,6 +778,7 @@ def export_match(
         compositions.append(
             fcpxml_gen.StageComposition(
                 stage_name=stage_input.stage_name,
+                stage_number=stage_input.stage_number,
                 video_path=main.path,
                 video=main_meta,
                 shots=shots,
@@ -786,9 +792,6 @@ def export_match(
             )
         )
 
-    exports_dir.mkdir(parents=True, exist_ok=True)
-    extension = _OUTPUT_EXTENSIONS[request.output_format]
-    output_path = exports_dir / f"{match_file_base(request.project_name)}{extension}"
     # Match export goes through the composition IR (issue #194). The bridge
     # renderer lowers back to ``generate_match_fcpxml`` for the FCPXML path
     # so output stays byte-identical to the pre-IR emitter when no extra
@@ -994,6 +997,47 @@ def export_match(
         watermark_corner=request.watermark_corner,
         grade=_resolve_export_grade(request, anomalies),
     )
+    return BuiltComposition(
+        composition=comp,
+        stages=tuple(compositions),
+        embed_chapter_markers=embed_chapter_markers,
+        anomalies=anomalies,
+    )
+
+
+def export_match(
+    *,
+    stages: list[MatchStageInput],
+    request: MatchExportRequestData,
+    exports_dir: Path,
+    config: OutputConfig,
+    probe: object | None = None,
+    segment_cache: SegmentCache | None = None,
+    progress: mp4_render.RenderProgress | None = None,
+) -> MatchExportResult:
+    """Build a stitched FCPXML from N stages' existing trims.
+
+    Probes each trim (and each enabled secondary / overlay), loads the audit
+    JSON for shots, then calls :func:`fcpxml_gen.generate_match_fcpxml`.
+    Returns the output path + stage count + total timeline duration so the
+    caller (HTTP endpoint or CLI) can confirm what was written.
+
+    ``probe`` defaults to :func:`fcpxml_gen.probe_video` resolved at call
+    time so monkeypatching the module attribute (the standard pattern for
+    avoiding ffprobe in tests) works. Pass an explicit callable to override.
+
+    ``segment_cache`` and ``progress`` reach the MP4 renderer only
+    (:func:`render_segment_cache` builds the shipped cache); the XML
+    renderers encode nothing.
+    """
+    built = build_composition(stages=stages, request=request, probe=probe)
+    comp = built.composition
+    compositions = built.stages
+    anomalies = built.anomalies
+    embed_chapter_markers = built.embed_chapter_markers
+    exports_dir.mkdir(parents=True, exist_ok=True)
+    extension = _OUTPUT_EXTENSIONS[request.output_format]
+    output_path = exports_dir / f"{match_file_base(request.project_name)}{extension}"
     youtube_preset_active = request.youtube_preset and request.output_format == "mp4"
     if request.youtube_preset and request.output_format != "mp4":
         anomalies.append(

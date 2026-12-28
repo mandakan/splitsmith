@@ -193,6 +193,8 @@ class Stage:
     events: tuple[StageEvent, ...] = ()
     title: TitleCard | None = None
     summary: SummaryHold | None = None
+    #: The stage's number in the match, when the caller knows it.
+    number: int | None = None
 
 
 @dataclass(frozen=True)
@@ -709,6 +711,7 @@ def from_stage_compositions(
                 events=tuple(stage_comp.events),
                 title=titles_map.get(stage_idx),
                 summary=summaries_map.get(stage_idx),
+                number=stage_comp.stage_number,
             )
         )
 

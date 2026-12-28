@@ -4098,6 +4098,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shooters/{slug}/export/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan Match Export
+         * @description Where everything sits in the MP4 this body asks for, without
+         *     rendering it (spec 2026-12-28, B2).
+         */
+        post: operations["plan_match_export_api_shooters__slug__export_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shooters/{slug}/exports/file/{filename}": {
         parameters: {
             query?: never;
@@ -9008,6 +9029,13 @@ export interface components {
             /** Source */
             source: string;
         };
+        /** ExportPlan */
+        ExportPlan: {
+            /** Items */
+            items: components["schemas"]["PlanItem"][];
+            /** Seconds */
+            seconds: number;
+        };
         /** ExportPreset */
         ExportPreset: {
             body: components["schemas"]["ExportPresetBody"];
@@ -10648,6 +10676,34 @@ export interface components {
             match_name?: string | null;
             /** Stage Count */
             stage_count: number;
+        };
+        /**
+         * PlanItem
+         * @description One card, clip, stage or transition, in seconds of the video.
+         */
+        PlanItem: {
+            /** Action End */
+            action_end: number | null;
+            /** Beep */
+            beep: number | null;
+            /** End */
+            end: number;
+            /**
+             * Estimated
+             * @default false
+             */
+            estimated: boolean;
+            /** Kind */
+            kind: string;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /** Stage Number */
+            stage_number: number | null;
+            /** Start */
+            start: number;
         };
         /**
          * ProfileBody
@@ -18894,6 +18950,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plan_match_export_api_shooters__slug__export_plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportPlan"];
                 };
             };
             /** @description Validation Error */

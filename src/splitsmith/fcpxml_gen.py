@@ -833,6 +833,8 @@ class StageComposition:
     #: Empty by default, so a stage built before this field existed still
     #: emits exactly as before.
     events: tuple[StageEvent, ...] = ()
+    #: The stage's number in the match.
+    stage_number: int | None = None
 
 
 def generate_match_fcpxml(

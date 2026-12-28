@@ -42,6 +42,9 @@ class TimelineEntry:
     #: A stage only: its last shot, on the same clock as ``beep``; ``None``
     #: for a stage with no shots.
     action_end: float | None = None
+    #: A stage only: its number in the match (``stage_index`` counts the
+    #: video's own stages).
+    stage_number: int | None = None
 
 
 def timeline_path(video: Path) -> Path:

@@ -268,7 +268,7 @@ from .context import (
     current_share_viewer,
     current_tenant,
 )
-from .exports_api import CompareGridRequest, ExportStageRequest, MatchExportRequest
+from .exports_api import CompareGridRequest, ExportStageRequest, MatchExportRequest, export_request_data
 from .grid_tiles import HostedGridTiles
 from .http_errors import ensure_source_reachable
 from .identity_media import (
@@ -4777,32 +4777,10 @@ def register_job_bodies(state: AppState) -> None:
 
             project_name = req.project_name or proj.name or "match"
             book = shooter_book_module.load_snapshot(state.shooter_book)
-            request_data = match_export_helpers.MatchExportRequestData(
+            # What only a render needs, over the fields the plan shares.
+            request_data = replace(
+                export_request_data(proj, req),
                 event_logo=_current_event_logo(state),
-                stage_numbers=tuple(req.stage_numbers),
-                head_pad_seconds=req.head_pad_seconds,
-                tail_pad_seconds=req.tail_pad_seconds,
-                include_secondaries=req.include_secondaries,
-                include_overlay=req.include_overlay,
-                project_name=project_name,
-                pip_layout=req.pip_layout,
-                main_camera=(
-                    (proj.compare_camera or "primary") if req.main_camera == "default" else req.main_camera
-                ),
-                inset_camera=req.inset_camera,
-                inset_corner=req.inset_corner,
-                inset_size=req.inset_size,
-                output_format=req.output_format,
-                transition_kind=req.transition_kind,
-                transition_duration_seconds=req.transition_duration_seconds,
-                title_kind=req.title_kind,
-                title_duration_seconds=req.title_duration_seconds,
-                intro_path=Path(req.intro_path).expanduser() if req.intro_path else None,
-                outro_path=Path(req.outro_path).expanduser() if req.outro_path else None,
-                youtube_sidecar=req.youtube_sidecar,
-                description_lead=req.description_lead,
-                youtube_preset=req.youtube_preset,
-                title_page=req.title_page,
                 title_page_info=match_export_helpers.title_info_lines(
                     proj,
                     extra=req.title_info,
@@ -4811,31 +4789,10 @@ def register_job_bodies(state: AppState) -> None:
                     ),
                     book=book,
                 ),
-                title_page_duration_seconds=req.title_page_duration_seconds,
-                closing_card=req.closing_card,
-                made_with=req.made_with,
-                look_sounds=req.look_sounds,
-                music=req.music,
-                grade=req.grade,
-                grade_strength=req.grade_strength,
                 account_brand=(
                     account_profile_module.load_brand(state.account_profile) if req.account_brand else None
                 ),
-                logo_spots=frozenset(req.logo_spots),
-                watermark_corner="top-right" if req.overlay_position == "top-left" else "top-left",
-                card_variant=req.card_variant,
-                title_page_variant=req.title_page_variant,
-                stage_card_variant=req.stage_card_variant,
-                closing_card_variant=req.closing_card_variant,
-                summary_variant=req.summary_variant,
-                match_summary_variant=req.match_summary_variant,
-                breakdown=req.breakdown,
                 division=competitor_division(proj, state.shooter_root(slug)),
-                overlay_theme=req.overlay_theme,
-                summary_hold_seconds=req.summary_hold_seconds,
-                match_summary=req.match_summary,
-                match_summary_seconds=req.match_summary_seconds,
-                shooter_label=proj.competitor_name,
                 shooter_identity=resolved_identity_for(
                     proj,
                     state.shooter_root(slug),

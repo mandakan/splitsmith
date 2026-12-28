@@ -40,6 +40,7 @@ EXPECTED_LOCAL_ONLY: set[tuple[str, str]] = {
     ("POST", "/api/music"),
     ("GET", "/api/music/{track_id}/audio"),
     ("DELETE", "/api/music/{track_id}"),
+    ("POST", "/api/shooters/{slug}/export/plan"),
     ("GET", "/api/shooters/{slug}/fs/list"),
     ("GET", "/api/fs/list-dirs"),
     ("GET", "/api/shooters/{slug}/fs/probe"),

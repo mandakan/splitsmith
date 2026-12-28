@@ -4154,6 +4154,27 @@
     "title": "DuplicateLookRequest",
     "type": "object"
    },
+   "ExportPlan": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/PlanItem"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "seconds": {
+      "title": "Seconds",
+      "type": "number"
+     }
+    },
+    "required": [
+     "items",
+     "seconds"
+    ],
+    "title": "ExportPlan",
+    "type": "object"
+   },
    "ExportPreset": {
     "properties": {
      "body": {
@@ -7597,6 +7618,78 @@
      "stage_count"
     ],
     "title": "PlaceholderStagesRequest",
+    "type": "object"
+   },
+   "PlanItem": {
+    "description": "One card, clip, stage or transition, in seconds of the video.",
+    "properties": {
+     "action_end": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Action End"
+     },
+     "beep": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Beep"
+     },
+     "end": {
+      "title": "End",
+      "type": "number"
+     },
+     "estimated": {
+      "default": false,
+      "title": "Estimated",
+      "type": "boolean"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "label": {
+      "default": "",
+      "title": "Label",
+      "type": "string"
+     },
+     "stage_number": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stage Number"
+     },
+     "start": {
+      "title": "Start",
+      "type": "number"
+     }
+    },
+    "required": [
+     "action_end",
+     "beep",
+     "end",
+     "estimated",
+     "kind",
+     "label",
+     "stage_number",
+     "start"
+    ],
+    "title": "PlanItem",
     "type": "object"
    },
    "ProfileBody": {
@@ -20458,6 +20551,56 @@
      }
     },
     "summary": "Export Match"
+   }
+  },
+  "/api/shooters/{slug}/export/plan": {
+   "post": {
+    "description": "Where everything sits in the MP4 this body asks for, without\nrendering it (spec 2026-12-28, B2).",
+    "operationId": "plan_match_export_api_shooters__slug__export_plan_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MatchExportRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExportPlan"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Plan Match Export"
    }
   },
   "/api/shooters/{slug}/exports/file/{filename}": {
